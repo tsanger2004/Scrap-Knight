@@ -58,7 +58,7 @@ load_tuning :: proc() -> Tuning {
 		bullet_speed = 620,
 		fire_interval = 0.25,
 		grip_fire_interval_reduction = 0.025,
-		broken_fire_interval = 0.45,
+
 		spawn_interval = 1.2,
 		spawn_interval_floor = 0.28,
 		wave_duration = 20,
@@ -97,8 +97,6 @@ load_tuning :: proc() -> Tuning {
 		part_drop_chance = 0.55,
 		rarity_rare_chance = 0.25,
 		rarity_epic_chance = 0.08,
-		part_base_durability = 20,
-		part_wave_durability = 4,
 		fuel_flame_damage = 1,
 		fuel_flame_speed = 520,
 		fuel_turbo_fire_multiplier = 0.55,
@@ -111,16 +109,11 @@ load_tuning :: proc() -> Tuning {
 		scrap_tank_health = 30,
 		scrap_tank_speed = -35,
 		scrap_tank_shield = 25,
-		barrel_starting_durability = 80,
-		barrel_starting_max = 80,
-		barrel_max_durability = 140,
-		barrel_max_increase = 5,
 		grip_speed_bonus = 18,
 		plating_health_bonus = 12,
 		plating_heal = 20,
 		part_pickup_range = 30,
 		message_duration = 2.5,
-		barrel_broken_message_duration = 3,
 	}
 	raw := rl.LoadFileText(config_path)
 	if raw == nil {
@@ -146,7 +139,7 @@ load_tuning :: proc() -> Tuning {
 		case "bullet_speed": tuning.bullet_speed = f32(value)
 		case "fire_interval": tuning.fire_interval = f32(value)
 		case "grip_fire_interval_reduction": tuning.grip_fire_interval_reduction = f32(value)
-		case "broken_fire_interval": tuning.broken_fire_interval = f32(value)
+
 		case "spawn_interval": tuning.spawn_interval = f32(value)
 		case "spawn_interval_floor": tuning.spawn_interval_floor = f32(value)
 		case "wave_duration": tuning.wave_duration = f32(value)
@@ -185,8 +178,6 @@ load_tuning :: proc() -> Tuning {
 		case "part_drop_chance": tuning.part_drop_chance = f32(value)
 		case "rarity_rare_chance": tuning.rarity_rare_chance = f32(value)
 		case "rarity_epic_chance": tuning.rarity_epic_chance = f32(value)
-		case "part_base_durability": tuning.part_base_durability = int(value)
-		case "part_wave_durability": tuning.part_wave_durability = int(value)
 		case "fuel_flame_damage": tuning.fuel_flame_damage = int(value)
 		case "fuel_flame_speed": tuning.fuel_flame_speed = f32(value)
 		case "fuel_turbo_fire_multiplier": tuning.fuel_turbo_fire_multiplier = f32(value)
@@ -199,16 +190,11 @@ load_tuning :: proc() -> Tuning {
 		case "scrap_tank_health": tuning.scrap_tank_health = f32(value)
 		case "scrap_tank_speed": tuning.scrap_tank_speed = f32(value)
 		case "scrap_tank_shield": tuning.scrap_tank_shield = f32(value)
-		case "barrel_starting_durability": tuning.barrel_starting_durability = int(value)
-		case "barrel_starting_max": tuning.barrel_starting_max = int(value)
-		case "barrel_max_durability": tuning.barrel_max_durability = int(value)
-		case "barrel_max_increase": tuning.barrel_max_increase = int(value)
 		case "grip_speed_bonus": tuning.grip_speed_bonus = f32(value)
 		case "plating_health_bonus": tuning.plating_health_bonus = f32(value)
 		case "plating_heal": tuning.plating_heal = f32(value)
 		case "part_pickup_range": tuning.part_pickup_range = f32(value)
 		case "message_duration": tuning.message_duration = f32(value)
-		case "barrel_broken_message_duration": tuning.barrel_broken_message_duration = f32(value)
 		}
 	}
 	return tuning

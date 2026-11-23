@@ -11,7 +11,7 @@
 ## Description
 
 **Description:**
-Scrap Knight is a top-down action roguelite game where the player's weapon is built from scavenged mechanical parts. Each part has limited durability and can break during combat. Players must constantly fight, collect replacement parts, and adapt their weapon to survive increasingly difficult enemies.
+Scrap Knight is a top-down action roguelite game where the player's weapon is built from scavenged mechanical parts. Players must constantly fight, collect new effects, and adapt their weapon to survive increasingly difficult enemies.
 
 ---
 
@@ -52,9 +52,8 @@ odin build src -out:scrap_knight.exe
 This first playable slice focuses on the project's core loop:
 
 1. Fight increasingly dense waves of Scrappers, Chargers, and Gunners.
-2. Spend barrel durability whenever the weapon fires.
-3. Collect Fuel, Cog, and Scrap drops that replace the active effect in each system.
-4. Survive as long as possible while adapting to a weapon that can break.
+2. Collect Fuel, Cog, and Scrap drops that replace the active effect in each system.
+3. Survive as long as possible while adapting to changing weapon effects.
 
 ## CP4 enemy behavior
 

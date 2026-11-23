@@ -33,6 +33,36 @@ Scrap_Effect :: enum { None, Glass, Tank }
 // Game_State controls whether simulation is active or awaiting a restart.
 Game_State :: enum { Playing, Game_Over }
 
+// Menu_State controls the main menu and its secondary screens.
+Menu_State :: enum { Main, Tutorial, Settings, Playing }
+
+// Tutorial_Step is the ordered, interactive tutorial state machine.
+Tutorial_Step :: enum {
+	Movement,
+	Mouse_One,
+	Mouse_Two,
+	Mouse_Three,
+	Approach_Enemy,
+	Shoot_Enemy,
+	Collect_Scrap,
+	Explain_Scrap,
+	Collect_Fuel,
+	Explain_Fuel,
+	Collect_Cog,
+	Explain_Cog,
+	Defeat_Enemies,
+	Complete,
+}
+
+// Menu_Preview tracks decorative enemies that wander behind menu screens.
+Menu_Preview :: struct {
+	pos: Vec2,
+	direction: Vec2,
+	change_timer: f32,
+	kind: Enemy_Kind,
+	alive: bool,
+}
+
 // Player contains movement, health, and weapon timing state.
 Player :: struct {
 	pos: Vec2,
@@ -77,7 +107,6 @@ Part :: struct {
 	pos: Vec2,
 	kind: Part_Kind,
 	rarity: Part_Rarity,
-	durability: int,
 	alive: bool,
 }
 
@@ -94,9 +123,6 @@ Game :: struct {
 	fuel_rarity: Part_Rarity,
 	cog_rarity: Part_Rarity,
 	scrap_rarity: Part_Rarity,
-	barrel_durability: int,
-	barrel_max: int,
-	barrel_level: int,
 	grip_level: int,
 	plating_level: int,
 	spawn_timer: f32,
@@ -155,7 +181,7 @@ Tuning :: struct {
 	bullet_speed: f32,
 	fire_interval: f32,
 	grip_fire_interval_reduction: f32,
-	broken_fire_interval: f32,
+
 	spawn_interval: f32,
 	spawn_interval_floor: f32,
 	wave_duration: f32,
@@ -194,8 +220,6 @@ Tuning :: struct {
 	part_drop_chance: f32,
 	rarity_rare_chance: f32,
 	rarity_epic_chance: f32,
-	part_base_durability: int,
-	part_wave_durability: int,
 	fuel_flame_damage: int,
 	fuel_flame_speed: f32,
 	fuel_turbo_fire_multiplier: f32,
@@ -208,16 +232,11 @@ Tuning :: struct {
 	scrap_tank_health: f32,
 	scrap_tank_speed: f32,
 	scrap_tank_shield: f32,
-	barrel_starting_durability: int,
-	barrel_starting_max: int,
-	barrel_max_durability: int,
-	barrel_max_increase: int,
 	grip_speed_bonus: f32,
 	plating_health_bonus: f32,
 	plating_heal: f32,
 	part_pickup_range: f32,
 	message_duration: f32,
-	barrel_broken_message_duration: f32,
 }
 
 // Assets owns the textures and sound shared by the game loop.

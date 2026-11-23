@@ -9,6 +9,21 @@ game: Game
 tuning: Tuning
 assets: Assets
 level: Level_Data
+menu_target: rl.RenderTexture2D
+menu_state: Menu_State
+menu_volume: f32 = 0.75
+menu_fullscreen: bool
+exit_requested: bool
+menu_preview: [4]Menu_Preview
+menu_preview_initialized: bool
+tutorial_step: Tutorial_Step
+tutorial_target: Vec2
+tutorial_hold_timer: f32
+tutorial_complete_timer: f32
+tutorial_mouse_hold: f32
+tutorial_title: cstring
+tutorial_text: cstring
+tutorial_enemy_dormant: bool
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -70,12 +85,70 @@ reset_game :: proc() {
 	game.fuel_rarity = .Common
 	game.cog_rarity = .Common
 	game.scrap_rarity = .Common
-	game.barrel_durability = tuning.barrel_starting_durability
-	game.barrel_max = tuning.barrel_starting_max
-	game.message = "SCAVENGE PARTS TO KEEP YOUR WEAPON ALIVE"
+	game.message = "SCAVENGE PARTS TO BUILD YOUR WEAPON"
 	game.message_timer = tuning.message_duration
 	game.wave = 1
 	game.state = .Playing
+}
+
+clear_tutorial_entities :: proc() {
+	for i in 0..<MAX_ENEMIES { game.enemies[i] = Enemy{} }
+	for i in 0..<MAX_BULLETS { game.bullets[i] = Bullet{} }
+	for i in 0..<MAX_ENEMY_BULLETS { game.enemy_bullets[i] = Enemy_Bullet{} }
+	for i in 0..<MAX_PARTS { game.parts[i] = Part{} }
+}
+
+spawn_tutorial_enemy :: proc(pos: Vec2, kind: Enemy_Kind) {
+	for i in 0..<MAX_ENEMIES {
+		if game.enemies[i].alive do continue
+		health := tuning.enemy_base_health
+		speed := tuning.enemy_speed
+		switch kind {
+		case .Scrapper:
+		case .Charger:
+			health += tuning.charger_health_bonus
+			speed *= tuning.charger_speed_multiplier
+		case .Gunner:
+			health += tuning.gunner_health_bonus
+			speed *= tuning.gunner_speed_multiplier
+		}
+		game.enemies[i] = Enemy{
+			pos = pos,
+			kind = kind,
+			state = .Chase,
+			health = health,
+			speed = speed,
+			alive = true,
+		}
+		return
+	}
+}
+
+spawn_tutorial_part :: proc(pos: Vec2, kind: Part_Kind, rarity: Part_Rarity) {
+	for i in 0..<MAX_PARTS {
+		if game.parts[i].alive do continue
+		game.parts[i] = Part{pos = pos, kind = kind, rarity = rarity, alive = true}
+		return
+	}
+}
+
+tutorial_set_message :: proc(title, text: cstring) {
+	tutorial_title = title
+	tutorial_text = text
+}
+
+start_tutorial :: proc() {
+	reset_game()
+	clear_tutorial_entities()
+	game.message_timer = 0
+	tutorial_step = .Movement
+	tutorial_target = Vec2{level.player_spawn.x - 220, level.player_spawn.y}
+	tutorial_hold_timer = 0
+	tutorial_complete_timer = 0
+	tutorial_mouse_hold = 0
+	tutorial_enemy_dormant = true
+	tutorial_set_message("MOVEMENT", "Move into the glowing circle with WASD or the arrow keys.")
+	menu_state = .Tutorial
 }
 
 // Finds an inactive enemy slot and spawns a tuned enemy on a random arena edge.
@@ -137,18 +210,16 @@ drop_part :: proc(pos: Vec2) {
 		if game.parts[i].alive do continue
 		kind := Part_Kind(rand.int31() % 3)
 		rarity := rarity_from_roll()
-		durability := tuning.part_base_durability + game.wave * tuning.part_wave_durability
-		game.parts[i] = Part{pos = pos, kind = kind, rarity = rarity, durability = durability, alive = true}
+		game.parts[i] = Part{pos = pos, kind = kind, rarity = rarity, alive = true}
 		return
 	}
 }
 
-// Adds one player bullet. Barrel durability is spent once per firing pattern.
+// Adds one player bullet.
 fire_one :: proc(direction: Vec2) {
-	damage := 1 + game.barrel_level
+	damage := 1
 	if game.cog_effect == .Heavy do damage += int(f32(tuning.cog_heavy_damage) * rarity_scale(game.cog_rarity))
 	if game.fuel_effect == .Flame do damage += int(f32(tuning.fuel_flame_damage) * rarity_scale(game.fuel_rarity))
-	if game.barrel_durability <= 0 do damage = 1
 	bullet_speed := tuning.bullet_speed
 	if game.fuel_effect == .Flame do bullet_speed = tuning.fuel_flame_speed
 	for i in 0..<MAX_BULLETS {
@@ -165,7 +236,7 @@ fire_one :: proc(direction: Vec2) {
 
 // Creates bullets for the active Cog and Fuel firing effects.
 fire :: proc() {
-	mouse := rl.GetMousePosition()
+	mouse := get_logical_mouse_position()
 	direction := vec_normalize(vec_sub(mouse, game.player.pos))
 	if vec_length(direction) < 0.1 do return
 	if game.cog_effect == .Spread {
@@ -188,12 +259,6 @@ fire :: proc() {
 		}
 	} else {
 		fire_one(direction)
-	}
-	game.barrel_durability -= 1
-	if game.barrel_durability <= 0 {
-		game.barrel_durability = 0
-		game.message = "BARREL BROKEN - FIND A REPLACEMENT"
-		game.message_timer = tuning.barrel_broken_message_duration
 	}
 }
 
@@ -219,7 +284,6 @@ update_player :: proc(dt: f32) {
 		fire_rate *= turbo_multiplier
 	}
 	if game.fuel_effect == .Flame do fire_rate *= 1.10
-	if game.barrel_durability <= 0 do fire_rate = tuning.broken_fire_interval
 	if rl.IsMouseButtonDown(.LEFT) && game.player.fire_timer <= 0 {
 		fire()
 		game.player.fire_timer = fire_rate
@@ -244,7 +308,9 @@ update_bullets :: proc(dt: f32) {
 			if enemy.health <= 0 {
 				enemy.alive = false
 				game.kills += 1
-				if rand.float32() < tuning.part_drop_chance do drop_part(enemy.pos)
+				if menu_state != .Tutorial {
+					if rand.float32() < tuning.part_drop_chance do drop_part(enemy.pos)
+				}
 			}
 			break
 		}
@@ -313,6 +379,19 @@ update_enemies :: proc(dt: f32) {
 	for i in 0..<MAX_ENEMIES {
 		enemy := &game.enemies[i]
 		if !enemy.alive do continue
+
+		if menu_state == .Tutorial && tutorial_enemy_dormant &&
+			(tutorial_step == .Approach_Enemy || tutorial_step == .Shoot_Enemy) {
+			if distance(enemy.pos, game.player.pos) < tuning.contact_attack_range &&
+				game.player.invulnerable <= 0 {
+				apply_player_damage(f32(tuning.scrapper_damage))
+				game.player.invulnerable = tuning.damage_invulnerability_duration
+				tutorial_enemy_dormant = false
+				tutorial_step = .Shoot_Enemy
+				tutorial_set_message("SHOOT", "The enemy hit you. Aim at it and hold left click.")
+			}
+			continue
+		}
 
 		// CP4
 		switch enemy.state {
@@ -503,20 +582,94 @@ update_game :: proc(dt: f32) {
 	if game.player.health <= 0 do game.state = .Game_Over
 }
 
+init_menu_preview :: proc() {
+	if menu_preview_initialized do return
+	menu_preview[0] = Menu_Preview{pos = Vec2{220, 300}, direction = Vec2{1, 0}, change_timer = 1.0, kind = .Scrapper, alive = true}
+	menu_preview[1] = Menu_Preview{pos = Vec2{960, 220}, direction = Vec2{0, 1}, change_timer = 1.4, kind = .Charger, alive = true}
+	menu_preview[2] = Menu_Preview{pos = Vec2{1120, 560}, direction = Vec2{-1, 0}, change_timer = 1.8, kind = .Gunner, alive = true}
+	menu_preview[3] = Menu_Preview{pos = Vec2{520, 620}, direction = Vec2{0, -1}, change_timer = 2.2, kind = .Scrapper, alive = true}
+	menu_preview_initialized = true
+}
+
+update_menu_preview :: proc(dt: f32) {
+	init_menu_preview()
+	for i in 0..<4 {
+		preview := &menu_preview[i]
+		preview.change_timer -= dt
+		if preview.change_timer <= 0 {
+			angle := random_range(0, 6.28318530718)
+			preview.direction = Vec2{math.cos(angle), math.sin(angle)}
+			preview.change_timer = random_range(1.0, 3.0)
+		}
+		speed: f32 = 35
+		if preview.kind == .Charger do speed = 48
+		if preview.kind == .Gunner do speed = 28
+		preview.pos = vec_add(preview.pos, vec_scale(preview.direction, speed * dt))
+		if preview.pos.x < 30 || preview.pos.x > SCREEN_W - 30 {
+			preview.direction.x *= -1
+			preview.pos.x = clamp(preview.pos.x, 30, SCREEN_W - 30)
+		}
+		if preview.pos.y < 30 || preview.pos.y > ARENA_H - 30 {
+			preview.direction.y *= -1
+			preview.pos.y = clamp(preview.pos.y, 30, ARENA_H - 30)
+		}
+	}
+}
+
 // Initializes Raylib and game data, then runs the update/draw loop until quit.
 main :: proc() {
 	rl.InitWindow(SCREEN_W, SCREEN_H, "Scrap Knight - Main Quest")
 	defer rl.CloseWindow()
 	rl.SetTargetFPS(60)
+	rl.SetExitKey(.KEY_NULL)
+	rl.ToggleFullscreen()
 	tuning = load_tuning()
 	level = load_level()
 	assets = load_assets()
 	defer unload_assets(&assets)
+	menu_target = rl.LoadRenderTexture(SCREEN_W, SCREEN_H)
+	defer rl.UnloadRenderTexture(menu_target)
 	reset_game()
+	menu_state = .Main
+	menu_fullscreen = rl.IsWindowFullscreen()
+	rl.SetMasterVolume(menu_volume)
 	for !rl.WindowShouldClose() {
-		update_game(rl.GetFrameTime())
+		if exit_requested do break
+		switch menu_state {
+		case .Playing:
+			update_game(rl.GetFrameTime())
+		case .Main:
+			update_main_menu()
+		case .Tutorial:
+			update_menu_preview(rl.GetFrameTime())
+			update_tutorial(rl.GetFrameTime())
+		case .Settings:
+			update_menu_preview(rl.GetFrameTime())
+			update_settings()
+		}
 		rl.BeginDrawing()
-		draw_game()
+		rl.BeginTextureMode(menu_target)
+		switch menu_state {
+		case .Playing:
+			draw_game()
+		case .Main:
+			draw_main_menu()
+		case .Tutorial:
+			draw_tutorial()
+		case .Settings:
+			draw_settings()
+		}
+		rl.EndTextureMode()
+		rl.ClearBackground(rl.BLACK)
+		display := get_display_rect()
+		rl.DrawTexturePro(
+			menu_target.texture,
+			rl.Rectangle{0, 0, SCREEN_W, -SCREEN_H},
+			display,
+			Vec2{0, 0},
+			0,
+			rl.WHITE,
+		)
 		rl.EndDrawing()
 	}
 }

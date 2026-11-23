@@ -13,20 +13,19 @@
 ## Description
 
 **Description:**
-Scrap Knight is a top-down action roguelite game where the player's weapon is built from scavenged mechanical parts. Each part has limited durability and can break during combat. Players must constantly fight, collect replacement parts, and adapt their weapon to survive increasingly difficult enemies.
+Scrap Knight is a top-down action roguelite game where the player's weapon is built from scavenged mechanical parts. Players must constantly fight, collect new effects, and adapt their weapon to survive increasingly difficult enemies.
 
 ---
 
 ## Core Gameplay Loop
 
 **The Gameplay Loop:**
-Fight enemies → collect dropped weapon parts → replace broken or unwanted parts → continue fighting → survive increasing difficulty → defeat the final boss.
+Fight enemies → collect dropped weapon parts → replace unwanted effects → continue fighting → survive increasing difficulty → defeat the final boss.
 
 ### Primary Mechanics
 
 * Weapon assembled from multiple parts.
-* Weapon parts have durability and can break.
-* Enemies drop replacement parts.
+* Enemies drop weapon parts.
 * Collecting parts changes the player's weapon.
 
 ### Secondary Mechanics
@@ -52,7 +51,6 @@ Fight enemies → collect dropped weapon parts → replace broken or unwanted pa
 
 * Movement and shooting.
 * Weapon part system.
-* Part durability.
 * Enemy AI.
 * Pickups.
 * Health/damage.
@@ -133,7 +131,7 @@ The game is designed around maintaining a weapon rather than simply upgrading it
 
 ## Scope and Cutoff Lines (Locked for CP2)
 
-The locked core scope is one playable PC run in a single top-down arena. The player starts with one basic gun and can collect three weapon-part types (Barrel, Grip, and Plating). The run must include movement, aiming and shooting, weapon-part durability and breaking, two enemy types (Scrapper and Charger), enemy drops, increasing wave difficulty, health and damage, and the Playing/Game Over state transition with restart.
+The locked core scope is one playable PC run in a single top-down arena. The player starts with one basic gun and can collect Fuel, Cog, and Scrap weapon-part effects. The run must include movement, aiming and shooting, enemy drops, increasing wave difficulty, health and damage, and the Playing/Game Over state transition with restart.
 
 The cutoff line is reached when that run is playable from start to Game Over. The following are explicitly out of scope for the core deliverable: a boss encounter, additional enemy types, arena hazards, special weapon effects, extra arenas, menus, meta-progression, and more weapon-part types. These may only be attempted as stretch work after the cutoff is complete.
 
