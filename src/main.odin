@@ -359,13 +359,15 @@ bullet_threatens_enemy :: proc(enemy: ^Enemy) -> bool {
 
 // Moves a Gunner sideways relative to the nearest incoming bullet.
 // CP4
-strafe_from_bullets :: proc(enemy: ^Enemy, dt: f32) {
+strafe_from_bullets :: proc(enemy: ^Enemy, index: int, positions: []Vec2, dt: f32) {
 	for bullet in game.bullets {
 		if !bullet.alive do continue
 		to_enemy := vec_sub(enemy.pos, bullet.pos)
 		if distance(bullet.pos, enemy.pos) >= tuning.bullet_threat_range || vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) <= tuning.bullet_threat_dot do continue
 		side := vec_perpendicular(vec_normalize(bullet.velocity))
 		if vec_dot(side, vec_sub(enemy.pos, game.player.pos)) < 0 do side = vec_scale(side, -1)
+		separation := vec_normalize(enemy_separation(index, positions))
+		side = vec_normalize(vec_add(side, vec_scale(separation, 2.0)))
 		enemy.pos = vec_add(enemy.pos, vec_scale(side, enemy.speed * tuning.gunner_strafe_speed_multiplier * dt))
 		enemy.pos.x = clamp(enemy.pos.x, 24, ARENA_W - 24)
 		enemy.pos.y = clamp(enemy.pos.y, 24, ARENA_H - 24)
@@ -373,9 +375,66 @@ strafe_from_bullets :: proc(enemy: ^Enemy, dt: f32) {
 	}
 }
 
+enemy_separation :: proc(index: int, positions: []Vec2) -> Vec2 {
+	separation := Vec2{0, 0}
+	separation_distance :: 48.0
+	for other_index in 0..<MAX_ENEMIES {
+		if other_index == index || !game.enemies[other_index].alive do continue
+		offset := vec_sub(positions[index], positions[other_index])
+		gap := vec_length(offset)
+		if gap >= separation_distance do continue
+		if gap < 0.001 {
+			angle := f32(min(index, other_index) * 31 + max(index, other_index) * 17) * 0.1
+			offset = Vec2{math.cos(angle), math.sin(angle)}
+			if index > other_index do offset = vec_scale(offset, -1)
+			gap = 1
+		}
+		weight := (separation_distance - gap) / separation_distance
+		separation = vec_add(separation, vec_scale(vec_normalize(offset), weight))
+	}
+	return separation
+}
+
+enemy_steering_direction :: proc(index: int, positions: []Vec2) -> Vec2 {
+	direction := vec_normalize(vec_sub(game.player.pos, game.enemies[index].pos))
+	separation := vec_normalize(enemy_separation(index, positions))
+	return vec_normalize(vec_add(direction, vec_scale(separation, 2.0)))
+}
+
+resolve_enemy_overlaps :: proc() {
+	minimum_gap :: 36.0
+	for _ in 0..<4 {
+		for i in 0..<MAX_ENEMIES {
+			if !game.enemies[i].alive do continue
+			for j in i + 1..<MAX_ENEMIES {
+				if !game.enemies[j].alive do continue
+				offset := vec_sub(game.enemies[i].pos, game.enemies[j].pos)
+				gap := vec_length(offset)
+				if gap >= minimum_gap do continue
+				if gap < 0.001 {
+					angle := f32(i * 31 + j * 17) * 0.1
+					offset = Vec2{math.cos(angle), math.sin(angle)}
+					gap = 0
+				}
+				push := vec_scale(vec_normalize(offset), (minimum_gap - gap) * 0.5)
+				game.enemies[i].pos = vec_add(game.enemies[i].pos, push)
+				game.enemies[j].pos = vec_sub(game.enemies[j].pos, push)
+				game.enemies[i].pos.x = clamp(game.enemies[i].pos.x, 24, ARENA_W - 24)
+				game.enemies[i].pos.y = clamp(game.enemies[i].pos.y, 24, ARENA_H - 24)
+				game.enemies[j].pos.x = clamp(game.enemies[j].pos.x, 24, ARENA_W - 24)
+				game.enemies[j].pos.y = clamp(game.enemies[j].pos.y, 24, ARENA_H - 24)
+			}
+		}
+	}
+}
+
 // Runs each enemy's state machine and applies contact or ranged attacks.
 // CP4
 update_enemies :: proc(dt: f32) {
+	enemy_positions: [MAX_ENEMIES]Vec2
+	for i in 0..<MAX_ENEMIES { enemy_positions[i] = game.enemies[i].pos }
+	positions := enemy_positions[:]
+
 	for i in 0..<MAX_ENEMIES {
 		enemy := &game.enemies[i]
 		if !enemy.alive do continue
@@ -396,7 +455,7 @@ update_enemies :: proc(dt: f32) {
 		// CP4
 		switch enemy.state {
 		case .Chase:
-			direction := vec_normalize(vec_sub(game.player.pos, enemy.pos))
+			direction := enemy_steering_direction(i, positions)
 			if enemy.kind == .Gunner && bullet_threatens_enemy(enemy) {
 				// CP4
 				enemy.state = .Strafe
@@ -481,7 +540,7 @@ update_enemies :: proc(dt: f32) {
 				enemy.state = .Chase
 				continue
 			}
-			strafe_from_bullets(enemy, dt)
+			strafe_from_bullets(enemy, i, positions, dt)
 			enemy.state_timer -= dt
 			if enemy.state_timer <= 0 {
 				if distance(enemy.pos, game.player.pos) > tuning.gunner_retreat_range {
@@ -494,6 +553,7 @@ update_enemies :: proc(dt: f32) {
 			}
 		}
 	}
+	resolve_enemy_overlaps()
 }
 
 apply_scrap_effect :: proc(effect: Scrap_Effect, rarity: Part_Rarity) {

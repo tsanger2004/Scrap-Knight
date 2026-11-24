@@ -67,11 +67,12 @@ Enemies use an explicit state machine with three named states:
 The transitions are `Chase -> Attack` on contact, `Attack -> Recover` after the hit,
 `Attack -> Chase` if the player leaves range, and `Recover -> Attack/Chase` when
 the cooldown ends. Gunners enter `Strafe` when an incoming player bullet is close
-and moving toward them. Movement uses direct steering rather than pathfinding because
-the current arena is open and bounded; steering gives enemies responsive pursuit
-without requiring a navigation graph. Scrappers and Chargers use contact attacks;
-Gunners keep distance and fire hostile projectiles while their type-specific
-speed, health, and damage tuning preserves their different combat roles.
+and moving toward them. Enemies steer toward the player's current position while
+using separation steering to move around nearby enemies; a final overlap-resolution
+pass keeps their hitboxes from stacking. This fits the open, bounded arena without
+requiring a navigation graph. Scrappers and Chargers use contact attacks; Gunners
+keep distance and fire hostile projectiles while their type-specific speed, health,
+and damage tuning preserves their different combat roles.
 
 Runtime tuning is read once from `data/game.cfg` at startup. Edit a value such as
 `player_speed` or `spawn_interval`, restart the game, and the behavior changes
