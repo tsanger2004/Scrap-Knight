@@ -114,12 +114,71 @@ draw_main_menu :: proc() {
 	}
 	if menu_button("TUTORIAL", 310) do start_tutorial()
 	if menu_button("SETTINGS", 390) do menu_state = .Settings
-	if menu_button("EXIT", 470) do exit_requested = true
+	if menu_button("LEADERBOARD", 470) do menu_state = .Leaderboard
+	if menu_button("EXIT", 550) do exit_requested = true
 }
 
 update_main_menu :: proc() {
 	update_menu_preview(rl.GetFrameTime())
 	if rl.IsKeyPressed(.ESCAPE) do exit_requested = true
+}
+
+update_leaderboard_menu :: proc() {
+	update_menu_preview(rl.GetFrameTime())
+	if rl.IsKeyPressed(.ESCAPE) do menu_state = .Main
+}
+
+draw_leaderboard_menu :: proc() {
+	draw_menu_background()
+	rl.DrawText("LOCAL LEADERBOARD", 420, 70, 40, rl.GOLD)
+	panel := rl.Rectangle{240, 140, 800, 420}
+	rl.DrawRectangleRounded(panel, 0.05, 8, rl.Color{28, 35, 40, 245})
+	rl.DrawRectangleRoundedLines(panel, 0.05, 8, rl.DARKGRAY)
+	if leaderboard.count == 0 {
+		rl.DrawText("NO RUNS SCORED YET", 480, 300, 24, rl.LIGHTGRAY)
+	} else {
+		for i in 0..<leaderboard.count {
+			entry := leaderboard.entries[i]
+			y := i32(190 + i * 58)
+			rl.DrawText(
+				fmt.ctprintf("%d.  %d POINTS", i + 1, entry.score),
+				330,
+				y,
+				24,
+				rl.WHITE,
+			)
+			rl.DrawText(
+				fmt.ctprintf("WAVE %d     KILLS %d", entry.wave, entry.kills),
+				700,
+				y + 2,
+				18,
+				rl.LIGHTGRAY,
+			)
+		}
+	}
+	if menu_button("BACK", 590) do menu_state = .Main
+}
+
+draw_enemy :: proc(enemy: Enemy) {
+	color := rl.ORANGE
+	if enemy.kind == .Charger {
+		color = rl.RED
+		if enemy.state == .Charge_Flash && int(enemy.state_timer * 18) % 2 == 0 do color = rl.WHITE
+		if enemy.state == .Charge_Telegraph {
+			indicator_color := rl.Color{255, 190, 40, 255}
+			direction := enemy.charge_direction
+			start := vec_add(enemy.pos, vec_scale(direction, 20))
+			tip := vec_add(enemy.pos, vec_scale(direction, 72))
+			head_base := vec_sub(tip, vec_scale(direction, 14))
+			side := vec_scale(vec_perpendicular(direction), 9)
+			rl.DrawLineEx(start, tip, 6, indicator_color)
+			rl.DrawLineEx(tip, vec_add(head_base, side), 6, indicator_color)
+			rl.DrawLineEx(tip, vec_sub(head_base, side), 6, indicator_color)
+		}
+	}
+	if enemy.kind == .Gunner do color = rl.PURPLE
+	rl.DrawCircleV(enemy.pos, 17, color)
+	rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
 }
 
 draw_tutorial :: proc() {
@@ -177,11 +236,7 @@ draw_tutorial :: proc() {
 	}
 	for enemy in game.enemies {
 		if !enemy.alive do continue
-		color := rl.ORANGE
-		if enemy.kind == .Charger do color = rl.RED
-		if enemy.kind == .Gunner do color = rl.PURPLE
-		rl.DrawCircleV(enemy.pos, 17, color)
-		rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
+		draw_enemy(enemy)
 	}
 	player_color := rl.LIME
 	if game.player.invulnerable > 0 do player_color = rl.WHITE
@@ -396,6 +451,13 @@ update_settings :: proc() {
 	}
 }
 
+draw_pause_menu :: proc() {
+	rl.DrawRectangle(0, 0, SCREEN_W, SCREEN_H, rl.Color{0, 0, 0, 185})
+	rl.DrawText("PAUSED", 535, 190, 48, rl.GOLD)
+	if menu_button("RESUME", 290) do menu_state = .Playing
+	if menu_button("MAIN MENU", 370) do menu_state = .Main
+}
+
 draw_settings :: proc() {
 	draw_menu_background()
 	rl.DrawText("SETTINGS", 535, 60, 40, rl.GOLD)
@@ -480,11 +542,7 @@ draw_game :: proc() {
 	}
 	for enemy in game.enemies {
 		if !enemy.alive do continue
-		color := rl.ORANGE
-		if enemy.kind == .Charger do color = rl.RED
-		if enemy.kind == .Gunner do color = rl.PURPLE
-		rl.DrawCircleV(enemy.pos, 17, color)
-		rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
+		draw_enemy(enemy)
 	}
 	player_color := rl.LIME
 	if game.player.invulnerable > 0 do player_color = rl.WHITE
@@ -496,6 +554,7 @@ draw_game :: proc() {
 	rl.DrawText("SURVIVE THE SCRAPYARD", SIDEBAR_X + 25, 60, 14, rl.LIGHTGRAY)
 	rl.DrawText(fmt.ctprintf("WAVE %d", game.wave), SIDEBAR_X + 25, 102, 24, rl.WHITE)
 	rl.DrawText(fmt.ctprintf("KILLS %d", game.kills), SIDEBAR_X + 25, 133, 18, rl.LIGHTGRAY)
+	rl.DrawText(fmt.ctprintf("SCORE %d", game.score), SIDEBAR_X + 25, 156, 18, rl.GOLD)
 	rl.DrawText("HULL", SIDEBAR_X + 25, 180, 15, rl.LIGHTGRAY)
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, 210, 18, rl.Color{65, 28, 28, 255})
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, i32(210 * max(game.player.health, 0) / game.player.max_health), 18, rl.GREEN)
@@ -523,7 +582,7 @@ draw_game :: proc() {
 	if game.state == .Game_Over {
 		rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{0, 0, 0, 170})
 		rl.DrawText("THE SCRAPYARD CLAIMED YOU", 220, 285, 30, rl.RED)
-		rl.DrawText(fmt.ctprintf("Survived wave %d  |  Kills %d", game.wave, game.kills), 320, 330, 18, rl.WHITE)
+		rl.DrawText(fmt.ctprintf("Wave %d  |  Kills %d  |  Score %d", game.wave, game.kills, game.score), 300, 330, 18, rl.WHITE)
 		rl.DrawText("PRESS R TO REBUILD", 355, 375, 20, rl.GOLD)
 	}
 }

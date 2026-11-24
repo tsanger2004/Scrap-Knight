@@ -4,6 +4,8 @@ import rl "vendor:raylib"
 import "core:fmt"
 import "core:math"
 import "core:math/rand"
+import "core:strconv"
+import "core:strings"
 
 game: Game
 tuning: Tuning
@@ -24,6 +26,9 @@ tutorial_mouse_hold: f32
 tutorial_title: cstring
 tutorial_text: cstring
 tutorial_enemy_dormant: bool
+leaderboard: Leaderboard
+
+leaderboard_path: cstring = "data/leaderboard.txt"
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -67,6 +72,92 @@ vec_rotate :: proc(a: Vec2, radians: f32) -> Vec2 {
 	c := math.cos(radians)
 	s := math.sin(radians)
 	return Vec2{a.x*c - a.y*s, a.x*s + a.y*c}
+}
+
+score_for_enemy :: proc(kind: Enemy_Kind, wave: int) -> int {
+	points := 100
+	switch kind {
+	case .Scrapper:
+	case .Gunner: points = 150
+	case .Charger: points = 250
+	}
+	return points + max(wave, 1) * 10
+}
+
+insert_leaderboard_entry :: proc(entry: Leaderboard_Entry) -> bool {
+	insert_at := leaderboard.count
+	for i in 0..<leaderboard.count {
+		if entry.score > leaderboard.entries[i].score {
+			insert_at = i
+			break
+		}
+	}
+	if insert_at >= MAX_LEADERBOARD_ENTRIES do return false
+	last := min(leaderboard.count, MAX_LEADERBOARD_ENTRIES - 1)
+	for i := last; i > insert_at; i -= 1 {
+		leaderboard.entries[i] = leaderboard.entries[i - 1]
+	}
+	leaderboard.entries[insert_at] = entry
+	leaderboard.count = min(leaderboard.count + 1, MAX_LEADERBOARD_ENTRIES)
+	return true
+}
+
+load_leaderboard :: proc() {
+	leaderboard = Leaderboard{}
+	if !rl.FileExists(leaderboard_path) do return
+	raw := rl.LoadFileText(leaderboard_path)
+	if raw == nil {
+		fmt.println("ERROR: Could not read data/leaderboard.txt.")
+		return
+	}
+	defer rl.UnloadFileText(raw)
+
+	lines, err := strings.split_lines(string(cstring(raw)))
+	if err != nil {
+		fmt.println("ERROR: Could not parse data/leaderboard.txt.")
+		return
+	}
+	for line in lines {
+		clean_line := strings.trim_space(line)
+		if clean_line == "" do continue
+		parts, split_err := strings.split_n(clean_line, ",", 3)
+		if split_err != nil || len(parts) != 3 {
+			fmt.println("WARNING: Ignoring malformed local leaderboard entry.")
+			continue
+		}
+		score, score_ok := strconv.parse_int(strings.trim_space(parts[0]), 10)
+		wave, wave_ok := strconv.parse_int(strings.trim_space(parts[1]), 10)
+		kills, kills_ok := strconv.parse_int(strings.trim_space(parts[2]), 10)
+		if !score_ok || !wave_ok || !kills_ok || score <= 0 || wave <= 0 || kills < 0 {
+			fmt.println("WARNING: Ignoring invalid local leaderboard entry.")
+			continue
+		}
+		insert_leaderboard_entry(Leaderboard_Entry{score = score, wave = wave, kills = kills})
+	}
+}
+
+save_leaderboard :: proc() {
+	builder: strings.Builder
+	strings.builder_init(&builder)
+	defer strings.builder_destroy(&builder)
+	for i in 0..<leaderboard.count {
+		entry := leaderboard.entries[i]
+		fmt.sbprintf(&builder, "%d,%d,%d\n", entry.score, entry.wave, entry.kills)
+	}
+	text, err := strings.to_cstring(&builder)
+	if err != nil {
+		fmt.println("ERROR: Could not serialize local leaderboard.")
+		return
+	}
+	if !rl.SaveFileText(leaderboard_path, cast([^]u8)text) {
+		fmt.println("ERROR: Could not save data/leaderboard.txt.")
+	}
+}
+
+record_game_score :: proc() {
+	if game.score <= 0 do return
+	entry := Leaderboard_Entry{score = game.score, wave = game.wave, kills = game.kills}
+	if insert_leaderboard_entry(entry) do save_leaderboard()
 }
 
 // Clears the previous run and initializes player, weapon, and wave state.
@@ -308,6 +399,7 @@ update_bullets :: proc(dt: f32) {
 			if enemy.health <= 0 {
 				enemy.alive = false
 				game.kills += 1
+				game.score += score_for_enemy(enemy.kind, game.wave)
 				if menu_state != .Tutorial {
 					if rand.float32() < tuning.part_drop_chance do drop_part(enemy.pos)
 				}
@@ -366,8 +458,8 @@ strafe_from_bullets :: proc(enemy: ^Enemy, index: int, positions: []Vec2, dt: f3
 		if distance(bullet.pos, enemy.pos) >= tuning.bullet_threat_range || vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) <= tuning.bullet_threat_dot do continue
 		side := vec_perpendicular(vec_normalize(bullet.velocity))
 		if vec_dot(side, vec_sub(enemy.pos, game.player.pos)) < 0 do side = vec_scale(side, -1)
-		separation := vec_normalize(enemy_separation(index, positions))
-		side = vec_normalize(vec_add(side, vec_scale(separation, 2.0)))
+		separation := enemy_separation(index, positions)
+		side = vec_normalize(vec_add(side, vec_scale(separation, 6.0)))
 		enemy.pos = vec_add(enemy.pos, vec_scale(side, enemy.speed * tuning.gunner_strafe_speed_multiplier * dt))
 		enemy.pos.x = clamp(enemy.pos.x, 24, ARENA_W - 24)
 		enemy.pos.y = clamp(enemy.pos.y, 24, ARENA_H - 24)
@@ -377,7 +469,7 @@ strafe_from_bullets :: proc(enemy: ^Enemy, index: int, positions: []Vec2, dt: f3
 
 enemy_separation :: proc(index: int, positions: []Vec2) -> Vec2 {
 	separation := Vec2{0, 0}
-	separation_distance :: 48.0
+	separation_distance :: 40.0
 	for other_index in 0..<MAX_ENEMIES {
 		if other_index == index || !game.enemies[other_index].alive do continue
 		offset := vec_sub(positions[index], positions[other_index])
@@ -397,12 +489,13 @@ enemy_separation :: proc(index: int, positions: []Vec2) -> Vec2 {
 
 enemy_steering_direction :: proc(index: int, positions: []Vec2) -> Vec2 {
 	direction := vec_normalize(vec_sub(game.player.pos, game.enemies[index].pos))
-	separation := vec_normalize(enemy_separation(index, positions))
-	return vec_normalize(vec_add(direction, vec_scale(separation, 2.0)))
+	separation := enemy_separation(index, positions)
+	return vec_normalize(vec_add(direction, vec_scale(separation, 6.0)))
 }
 
 resolve_enemy_overlaps :: proc() {
-	minimum_gap :: 36.0
+	minimum_gap :: 32.0
+	correction_threshold :: 30.0
 	for _ in 0..<4 {
 		for i in 0..<MAX_ENEMIES {
 			if !game.enemies[i].alive do continue
@@ -410,7 +503,7 @@ resolve_enemy_overlaps :: proc() {
 				if !game.enemies[j].alive do continue
 				offset := vec_sub(game.enemies[i].pos, game.enemies[j].pos)
 				gap := vec_length(offset)
-				if gap >= minimum_gap do continue
+				if gap >= correction_threshold do continue
 				if gap < 0.001 {
 					angle := f32(i * 31 + j * 17) * 0.1
 					offset = Vec2{math.cos(angle), math.sin(angle)}
@@ -456,6 +549,12 @@ update_enemies :: proc(dt: f32) {
 		switch enemy.state {
 		case .Chase:
 			direction := enemy_steering_direction(i, positions)
+			if enemy.kind == .Charger && distance(enemy.pos, game.player.pos) <= tuning.charger_charge_range {
+				enemy.charge_direction = vec_normalize(vec_sub(game.player.pos, enemy.pos))
+				enemy.state = .Charge_Flash
+				enemy.state_timer = tuning.charger_flash_duration
+				continue
+			}
 			if enemy.kind == .Gunner && bullet_threatens_enemy(enemy) {
 				// CP4
 				enemy.state = .Strafe
@@ -472,6 +571,49 @@ update_enemies :: proc(dt: f32) {
 			if distance(enemy.pos, game.player.pos) < 27 {
 				// CP4
 				enemy.state = .Attack
+			}
+		case .Charge_Flash:
+			if enemy.kind != .Charger {
+				enemy.state = .Chase
+				continue
+			}
+			enemy.state_timer -= dt
+			if enemy.state_timer <= 0 {
+				enemy.state = .Charge_Telegraph
+				enemy.state_timer = tuning.charger_telegraph_duration
+			}
+		case .Charge_Telegraph:
+			if enemy.kind != .Charger {
+				enemy.state = .Chase
+				continue
+			}
+			enemy.state_timer -= dt
+			if enemy.state_timer <= 0 {
+				enemy.state = .Charge_Dash
+				enemy.state_timer = tuning.charger_dash_duration
+			}
+		case .Charge_Dash:
+			if enemy.kind != .Charger {
+				enemy.state = .Chase
+				continue
+			}
+			dash_speed := enemy.speed * tuning.charger_dash_speed_multiplier
+			enemy.pos = vec_add(enemy.pos, vec_scale(enemy.charge_direction, dash_speed * dt))
+			enemy.pos.x = clamp(enemy.pos.x, 24, ARENA_W - 24)
+			enemy.pos.y = clamp(enemy.pos.y, 24, ARENA_H - 24)
+			if distance(enemy.pos, game.player.pos) < tuning.contact_attack_range {
+				if game.player.invulnerable <= 0 {
+					apply_player_damage(f32(tuning.charger_damage))
+					game.player.invulnerable = tuning.damage_invulnerability_duration
+				}
+				enemy.state = .Recover
+				enemy.state_timer = tuning.contact_recover_duration
+				continue
+			}
+			enemy.state_timer -= dt
+			if enemy.state_timer <= 0 {
+				enemy.state = .Recover
+				enemy.state_timer = tuning.contact_recover_duration
 			}
 		case .Attack:
 			if enemy.kind == .Gunner {
@@ -624,6 +766,10 @@ update_game :: proc(dt: f32) {
 		return
 	case .Playing:
 		// All simulation changes happen in this update path.
+		if rl.IsKeyPressed(.ESCAPE) {
+			menu_state = .Paused
+			return
+		}
 	}
 	game.elapsed += dt
 	game.wave = 1 + int(game.elapsed / tuning.wave_duration)
@@ -639,7 +785,10 @@ update_game :: proc(dt: f32) {
 	update_enemy_bullets(dt)
 	collect_parts()
 	game.message_timer -= dt
-	if game.player.health <= 0 do game.state = .Game_Over
+	if game.player.health <= 0 {
+		game.state = .Game_Over
+		record_game_score()
+	}
 }
 
 init_menu_preview :: proc() {
@@ -676,6 +825,10 @@ update_menu_preview :: proc(dt: f32) {
 	}
 }
 
+update_pause_menu :: proc() {
+	if rl.IsKeyPressed(.ESCAPE) do menu_state = .Playing
+}
+
 // Initializes Raylib and game data, then runs the update/draw loop until quit.
 main :: proc() {
 	rl.InitWindow(SCREEN_W, SCREEN_H, "Scrap Knight - Main Quest")
@@ -686,6 +839,7 @@ main :: proc() {
 	tuning = load_tuning()
 	level = load_level()
 	assets = load_assets()
+	load_leaderboard()
 	defer unload_assets(&assets)
 	menu_target = rl.LoadRenderTexture(SCREEN_W, SCREEN_H)
 	defer rl.UnloadRenderTexture(menu_target)
@@ -706,6 +860,10 @@ main :: proc() {
 		case .Settings:
 			update_menu_preview(rl.GetFrameTime())
 			update_settings()
+		case .Paused:
+			update_pause_menu()
+		case .Leaderboard:
+			update_leaderboard_menu()
 		}
 		rl.BeginDrawing()
 		rl.BeginTextureMode(menu_target)
@@ -718,6 +876,11 @@ main :: proc() {
 			draw_tutorial()
 		case .Settings:
 			draw_settings()
+		case .Paused:
+			draw_game()
+			draw_pause_menu()
+		case .Leaderboard:
+			draw_leaderboard_menu()
 		}
 		rl.EndTextureMode()
 		rl.ClearBackground(rl.BLACK)

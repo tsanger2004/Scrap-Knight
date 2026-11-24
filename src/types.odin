@@ -14,6 +14,7 @@ MAX_BULLETS :: 96
 MAX_ENEMY_BULLETS :: 64
 MAX_PARTS :: 24
 MAX_LEVEL_TILES :: 3000
+MAX_LEADERBOARD_ENTRIES :: 5
 
 // Vec2 aliases Raylib's floating-point 2D position type.
 Vec2 :: rl.Vector2
@@ -22,7 +23,7 @@ Vec2 :: rl.Vector2
 Enemy_Kind :: enum { Scrapper, Charger, Gunner }
 // CP4
 // Enemy_State is the per-enemy state-machine state.
-Enemy_State :: enum { Chase, Attack, Recover, Strafe }
+Enemy_State :: enum { Chase, Attack, Recover, Strafe, Charge_Flash, Charge_Telegraph, Charge_Dash }
 // Part_Kind identifies the independently replaceable drop system.
 Part_Kind :: enum { Fuel, Cog, Scrap }
 Part_Rarity :: enum { Common, Rare, Epic }
@@ -34,7 +35,7 @@ Scrap_Effect :: enum { None, Glass, Tank }
 Game_State :: enum { Playing, Game_Over }
 
 // Menu_State controls the main menu and its secondary screens.
-Menu_State :: enum { Main, Tutorial, Settings, Playing }
+Menu_State :: enum { Main, Tutorial, Settings, Playing, Paused, Leaderboard }
 
 // Tutorial_Step is the ordered, interactive tutorial state machine.
 Tutorial_Step :: enum {
@@ -63,6 +64,17 @@ Menu_Preview :: struct {
 	alive: bool,
 }
 
+Leaderboard_Entry :: struct {
+	score: int,
+	wave: int,
+	kills: int,
+}
+
+Leaderboard :: struct {
+	entries: [MAX_LEADERBOARD_ENTRIES]Leaderboard_Entry,
+	count: int,
+}
+
 // Player contains movement, health, and weapon timing state.
 Player :: struct {
 	pos: Vec2,
@@ -82,6 +94,7 @@ Enemy :: struct {
 	state: Enemy_State,
 	// CP4
 	state_timer: f32,
+	charge_direction: Vec2,
 	health: int,
 	// CP4
 	speed: f32,
@@ -127,6 +140,7 @@ Game :: struct {
 	plating_level: int,
 	spawn_timer: f32,
 	elapsed: f32,
+	score: int,
 	kills: int,
 	wave: int,
 	state: Game_State,
@@ -199,6 +213,11 @@ Tuning :: struct {
 	gunner_chance_wave_bonus: f32,
 	gunner_chance_max: f32,
 	charger_speed_multiplier: f32,
+	charger_charge_range: f32,
+	charger_flash_duration: f32,
+	charger_telegraph_duration: f32,
+	charger_dash_duration: f32,
+	charger_dash_speed_multiplier: f32,
 	gunner_speed_multiplier: f32,
 	charger_damage: int,
 	scrapper_damage: int,

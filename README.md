@@ -45,7 +45,15 @@ odin build src -out:scrap_knight.exe
 * **WASD / Arrow keys** - Move the Scrap Knight.
 * **Mouse** - Aim.
 * **Left mouse button** - Fire the assembled weapon.
+* **Escape** - Pause/resume during gameplay.
 * **R** - Rebuild after the player is defeated.
+
+## Score and local leaderboard
+
+Enemy kills award points: 100 for Scrappers, 150 for Gunners, and 250 for
+Chargers, plus 10 points per current wave. Your score appears in the HUD and
+game-over screen. The main menu's local leaderboard keeps the top five runs,
+including each run's wave and kills, in `data/leaderboard.txt`.
 
 ## Design slice
 
@@ -57,22 +65,24 @@ This first playable slice focuses on the project's core loop:
 
 ## CP4 enemy behavior
 
-Enemies use an explicit state machine with three named states:
+Enemies use an explicit state machine with combat and movement states:
 
 * **Chase** - steer directly toward the player's current position.
 * **Attack** - when contact range is reached, apply the existing enemy damage system once.
 * **Recover** - pause for a short wind-up/cooldown, then return to **Attack** if still in range or **Chase** if the player escaped.
 * **Strafe** - Gunners move sideways when a player bullet is approaching, then return to ranged attacking.
+* **Charge Flash / Charge Telegraph / Charge Dash** - Chargers flash, show a directional warning, then dash along the locked direction.
 
 The transitions are `Chase -> Attack` on contact, `Attack -> Recover` after the hit,
 `Attack -> Chase` if the player leaves range, and `Recover -> Attack/Chase` when
 the cooldown ends. Gunners enter `Strafe` when an incoming player bullet is close
-and moving toward them. Enemies steer toward the player's current position while
-using separation steering to move around nearby enemies; a final overlap-resolution
-pass keeps their hitboxes from stacking. This fits the open, bounded arena without
-requiring a navigation graph. Scrappers and Chargers use contact attacks; Gunners
-keep distance and fire hostile projectiles while their type-specific speed, health,
-and damage tuning preserves their different combat roles.
+and moving toward them. Chargers begin their telegraphed dash when the player is
+within their configured charge range. Enemies steer toward the player's current
+position while using separation steering to move around nearby enemies. A final
+overlap-resolution pass keeps their hitboxes from stacking. This fits the open,
+bounded arena without requiring a navigation graph. Scrappers use contact attacks;
+Chargers dash into contact, and Gunners keep distance and fire hostile projectiles while their
+type-specific speed, health, and damage tuning preserves their different combat roles.
 
 Runtime tuning is read once from `data/game.cfg` at startup. Edit a value such as
 `player_speed` or `spawn_interval`, restart the game, and the behavior changes

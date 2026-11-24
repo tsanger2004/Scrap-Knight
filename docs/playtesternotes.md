@@ -12,3 +12,5 @@
 - No end
 - No score (No Goal?)
 - No pause menu/way to close once game started
+- Should add a dash
+- Should add a boss

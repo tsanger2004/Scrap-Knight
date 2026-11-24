@@ -76,6 +76,11 @@ load_tuning :: proc() -> Tuning {
 		gunner_chance_wave_bonus = 0.005,
 		gunner_chance_max = 0.25,
 		charger_speed_multiplier = 1.35,
+		charger_charge_range = 240,
+		charger_flash_duration = 0.3,
+		charger_telegraph_duration = 0.55,
+		charger_dash_duration = 0.48,
+		charger_dash_speed_multiplier = 3.2,
 		gunner_speed_multiplier = 0.85,
 		charger_damage = 14,
 		scrapper_damage = 8,
@@ -157,6 +162,11 @@ load_tuning :: proc() -> Tuning {
 		case "gunner_chance_wave_bonus": tuning.gunner_chance_wave_bonus = f32(value)
 		case "gunner_chance_max": tuning.gunner_chance_max = f32(value)
 		case "charger_speed_multiplier": tuning.charger_speed_multiplier = f32(value)
+		case "charger_charge_range": tuning.charger_charge_range = f32(value)
+		case "charger_flash_duration": tuning.charger_flash_duration = f32(value)
+		case "charger_telegraph_duration": tuning.charger_telegraph_duration = f32(value)
+		case "charger_dash_duration": tuning.charger_dash_duration = f32(value)
+		case "charger_dash_speed_multiplier": tuning.charger_dash_speed_multiplier = f32(value)
 		case "gunner_speed_multiplier": tuning.gunner_speed_multiplier = f32(value)
 		case "charger_damage": tuning.charger_damage = int(value)
 		case "scrapper_damage": tuning.scrapper_damage = int(value)
