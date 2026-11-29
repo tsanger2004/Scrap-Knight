@@ -31,6 +31,7 @@ leaderboard: Leaderboard
 leaderboard_path: cstring = "data/leaderboard.txt"
 HIT_FLASH_DURATION :: 0.16
 HIT_SHAKE_DURATION :: 0.20
+BURNING_DURATION :: 1.25
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -407,6 +408,7 @@ update_bullets :: proc(dt: f32) {
 			enemy := &game.enemies[j]
 			if !enemy.alive || distance(bullet.pos, enemy.pos) > tuning.player_bullet_hit_range do continue
 			enemy.health -= bullet.damage
+			if bullet.flame do enemy.burning_timer = BURNING_DURATION
 			bullet.alive = false
 			if enemy.health <= 0 {
 				enemy.alive = false
@@ -547,6 +549,7 @@ update_enemies :: proc(dt: f32) {
 	for i in 0..<MAX_ENEMIES {
 		enemy := &game.enemies[i]
 		if !enemy.alive do continue
+		enemy.burning_timer = max(enemy.burning_timer - dt, 0)
 
 		if menu_state == .Tutorial && tutorial_enemy_dormant &&
 			(tutorial_step == .Approach_Enemy || tutorial_step == .Shoot_Enemy) {

@@ -52,8 +52,8 @@ odin build src -out:scrap_knight.exe
 
 Taking damage briefly flashes the arena red and shakes the playfield. Standard
 shots have a short yellow trail; Flame rounds use a brighter orange glow and
-longer fiery trail. These effects are drawn with Raylib primitives and need no
-additional visual assets.
+longer fiery trail, and briefly set enemies they hit ablaze. These effects are
+drawn with Raylib primitives and need no additional visual assets.
 
 ## Score and local leaderboard
 

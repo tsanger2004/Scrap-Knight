@@ -2,6 +2,7 @@ package main
 
 import rl "vendor:raylib"
 import "core:fmt"
+import "core:math"
 
 get_display_rect :: proc() -> rl.Rectangle {
 	render_width := f32(rl.GetRenderWidth())
@@ -177,8 +178,26 @@ draw_enemy :: proc(enemy: Enemy) {
 		}
 	}
 	if enemy.kind == .Gunner do color = rl.PURPLE
+	if enemy.burning_timer > 0 do rl.DrawCircleV(enemy.pos, 23, rl.Color{255, 75, 10, 45})
 	rl.DrawCircleV(enemy.pos, 17, color)
 	rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
+	if enemy.burning_timer > 0 {
+		flame_offsets := [6]Vec2{
+			{-14, -10},
+			{0, -18},
+			{14, -10},
+			{-15, 9},
+			{0, 18},
+			{15, 9},
+		}
+		for i in 0..<len(flame_offsets) {
+			phase := game.elapsed * 22 + f32(i) * 2.4
+			flicker := (math.sin(phase) + 1) * 0.5
+			flame_pos := vec_add(enemy.pos, vec_add(flame_offsets[i], Vec2{0, -2 * flicker}))
+			rl.DrawCircleV(flame_pos, 5 + flicker * 2, rl.Color{255, 75, 12, 210})
+			rl.DrawCircleV(flame_pos, 2.5 + flicker, rl.GOLD)
+		}
+	}
 }
 
 draw_player_bullet :: proc(bullet: Bullet) {

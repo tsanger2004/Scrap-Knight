@@ -96,6 +96,7 @@ Enemy :: struct {
 	state_timer: f32,
 	charge_direction: Vec2,
 	health: int,
+	burning_timer: f32,
 	// CP4
 	speed: f32,
 	alive: bool,
