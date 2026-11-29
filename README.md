@@ -48,6 +48,13 @@ odin build src -out:scrap_knight.exe
 * **Escape** - Pause/resume during gameplay.
 * **R** - Rebuild after the player is defeated.
 
+## Combat feedback
+
+Taking damage briefly flashes the arena red and shakes the playfield. Standard
+shots have a short yellow trail; Flame rounds use a brighter orange glow and
+longer fiery trail. These effects are drawn with Raylib primitives and need no
+additional visual assets.
+
 ## Score and local leaderboard
 
 Enemy kills award points: 100 for Scrappers, 150 for Gunners, and 250 for

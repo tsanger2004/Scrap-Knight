@@ -181,9 +181,47 @@ draw_enemy :: proc(enemy: Enemy) {
 	rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
 }
 
+draw_player_bullet :: proc(bullet: Bullet) {
+	direction := vec_normalize(bullet.velocity)
+	trail_start := vec_sub(bullet.pos, vec_scale(direction, 12))
+	if bullet.flame {
+		rl.DrawLineEx(trail_start, bullet.pos, 9, rl.Fade(rl.ORANGE, 0.35))
+		rl.DrawLineEx(trail_start, bullet.pos, 4, rl.Fade(rl.GOLD, 0.8))
+		rl.DrawCircleV(bullet.pos, 7, rl.Color{255, 95, 20, 100})
+		rl.DrawCircleV(bullet.pos, 4, rl.GOLD)
+	} else {
+		rl.DrawLineEx(trail_start, bullet.pos, 2, rl.Fade(rl.YELLOW, 0.45))
+		rl.DrawCircleV(bullet.pos, 4, rl.YELLOW)
+	}
+}
+
+begin_shaken_arena :: proc() {
+	shake := camera_shake_offset()
+	camera := rl.Camera2D{
+		offset = Vec2{ARENA_W / 2 + shake.x, ARENA_H / 2 + shake.y},
+		target = Vec2{ARENA_W / 2, ARENA_H / 2},
+		rotation = 0,
+		zoom = 1,
+	}
+	rl.BeginScissorMode(0, 0, ARENA_W, ARENA_H)
+	rl.BeginMode2D(camera)
+}
+
+end_shaken_arena :: proc() {
+	rl.EndMode2D()
+	rl.EndScissorMode()
+}
+
+draw_hit_flash :: proc() {
+	if game.hit_flash_timer <= 0 do return
+	alpha := u8(110 * game.hit_flash_timer / HIT_FLASH_DURATION)
+	rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{255, 0, 0, alpha})
+}
+
 draw_tutorial :: proc() {
 	rl.ClearBackground(rl.Color{16, 20, 25, 255})
 	rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{25, 31, 35, 255})
+	begin_shaken_arena()
 	for i in 0..<level.tile_count {
 		tile := level.tiles[i]
 		rl.DrawTextureRec(assets.tileset_texture, tile.source, tile.position, rl.WHITE)
@@ -229,7 +267,7 @@ draw_tutorial :: proc() {
 		}
 	}
 	for bullet in game.bullets {
-		if bullet.alive do rl.DrawCircleV(bullet.pos, 4, rl.YELLOW)
+		if bullet.alive do draw_player_bullet(bullet)
 	}
 	for bullet in game.enemy_bullets {
 		if bullet.alive do rl.DrawCircleV(bullet.pos, 5, rl.PURPLE)
@@ -241,6 +279,8 @@ draw_tutorial :: proc() {
 	player_color := rl.LIME
 	if game.player.invulnerable > 0 do player_color = rl.WHITE
 	rl.DrawTextureV(assets.player_texture, vec_sub(game.player.pos, Vec2{16, 16}), player_color)
+	end_shaken_arena()
+	draw_hit_flash()
 
 	panel := rl.Rectangle{170, ARENA_H - 116, 620, 82}
 	rl.DrawRectangleRounded(panel, 0.08, 8, rl.Color{8, 12, 16, 235})
@@ -286,6 +326,9 @@ update_tutorial :: proc(dt: f32) {
 		menu_state = .Main
 		return
 	}
+	game.hit_flash_timer = max(game.hit_flash_timer - dt, 0)
+	game.shake_timer = max(game.shake_timer - dt, 0)
+	game.elapsed += dt
 
 	if tutorial_step == .Complete {
 		tutorial_complete_timer -= dt
@@ -491,6 +534,7 @@ draw_settings :: proc() {
 draw_game :: proc() {
 	rl.ClearBackground(rl.Color{16, 20, 25, 255})
 	rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{25, 31, 35, 255})
+	begin_shaken_arena()
 	for i in 0..<level.tile_count {
 		tile := level.tiles[i]
 		rl.DrawTextureRec(assets.tileset_texture, tile.source, tile.position, rl.WHITE)
@@ -535,7 +579,7 @@ draw_game :: proc() {
 		}
 	}
 	for bullet in game.bullets {
-		if bullet.alive do rl.DrawCircleV(bullet.pos, 4, rl.YELLOW)
+		if bullet.alive do draw_player_bullet(bullet)
 	}
 	for bullet in game.enemy_bullets {
 		if bullet.alive do rl.DrawCircleV(bullet.pos, 5, rl.PURPLE)
@@ -549,6 +593,8 @@ draw_game :: proc() {
 	rl.DrawTextureV(assets.player_texture, vec_sub(game.player.pos, Vec2{16, 16}), player_color)
 	aim := vec_normalize(vec_sub(get_logical_mouse_position(), game.player.pos))
 	rl.DrawLineEx(game.player.pos, vec_add(game.player.pos, vec_scale(aim, 28)), 6, rl.DARKGRAY)
+	end_shaken_arena()
+	draw_hit_flash()
 	rl.DrawRectangle(SIDEBAR_X, 0, SCREEN_W - SIDEBAR_X, SCREEN_H, rl.Color{13, 17, 21, 255})
 	rl.DrawText("SCRAP KNIGHT", SIDEBAR_X + 24, 26, 28, rl.GOLD)
 	rl.DrawText("SURVIVE THE SCRAPYARD", SIDEBAR_X + 25, 60, 14, rl.LIGHTGRAY)

@@ -105,6 +105,7 @@ Enemy :: struct {
 Bullet :: struct {
 	pos, velocity: Vec2,
 	damage: int,
+	flame: bool,
 	alive: bool,
 }
 
@@ -126,6 +127,8 @@ Part :: struct {
 // Game is the complete mutable state for one run.
 Game :: struct {
 	player: Player,
+	hit_flash_timer: f32,
+	shake_timer: f32,
 	enemies: [MAX_ENEMIES]Enemy,
 	bullets: [MAX_BULLETS]Bullet,
 	enemy_bullets: [MAX_ENEMY_BULLETS]Enemy_Bullet,

@@ -29,6 +29,8 @@ tutorial_enemy_dormant: bool
 leaderboard: Leaderboard
 
 leaderboard_path: cstring = "data/leaderboard.txt"
+HIT_FLASH_DURATION :: 0.16
+HIT_SHAKE_DURATION :: 0.20
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -72,6 +74,15 @@ vec_rotate :: proc(a: Vec2, radians: f32) -> Vec2 {
 	c := math.cos(radians)
 	s := math.sin(radians)
 	return Vec2{a.x*c - a.y*s, a.x*s + a.y*c}
+}
+
+camera_shake_offset :: proc() -> Vec2 {
+	if game.shake_timer <= 0 do return Vec2{0, 0}
+	intensity := game.shake_timer / HIT_SHAKE_DURATION
+	return Vec2{
+		math.sin(game.elapsed * 91) * 8 * intensity,
+		math.cos(game.elapsed * 113) * 6 * intensity,
+	}
 }
 
 score_for_enemy :: proc(kind: Enemy_Kind, wave: int) -> int {
@@ -319,6 +330,7 @@ fire_one :: proc(direction: Vec2) {
 			pos = game.player.pos,
 			velocity = vec_scale(direction, bullet_speed),
 			damage = damage,
+			flame = game.fuel_effect == .Flame,
 			alive = true,
 		}
 		return
@@ -428,6 +440,10 @@ update_enemy_bullets :: proc(dt: f32) {
 }
 
 apply_player_damage :: proc(damage: f32) {
+	if damage > 0 {
+		game.hit_flash_timer = HIT_FLASH_DURATION
+		game.shake_timer = HIT_SHAKE_DURATION
+	}
 	remaining_damage := damage
 	if game.player.shield > 0 {
 		absorbed := min(game.player.shield, remaining_damage)
@@ -771,6 +787,8 @@ update_game :: proc(dt: f32) {
 			return
 		}
 	}
+	game.hit_flash_timer = max(game.hit_flash_timer - dt, 0)
+	game.shake_timer = max(game.shake_timer - dt, 0)
 	game.elapsed += dt
 	game.wave = 1 + int(game.elapsed / tuning.wave_duration)
 	game.spawn_timer -= dt
