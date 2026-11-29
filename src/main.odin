@@ -179,7 +179,7 @@ reset_game :: proc() {
 		pos = level.player_spawn,
 		health = tuning.player_health,
 		max_health = tuning.player_health,
-		shield = 0,
+		shield_ready = false,
 		speed = tuning.player_speed,
 	}
 	game.fuel_effect = .None
@@ -388,7 +388,8 @@ update_player :: proc(dt: f32) {
 		fire_rate *= turbo_multiplier
 	}
 	if game.fuel_effect == .Flame do fire_rate *= 1.10
-	if rl.IsMouseButtonDown(.LEFT) && game.player.fire_timer <= 0 {
+	can_fire := menu_state != .Tutorial || !tutorial_enemy_dormant
+	if can_fire && rl.IsMouseButtonDown(.LEFT) && game.player.fire_timer <= 0 {
 		fire()
 		game.player.fire_timer = fire_rate
 	}
@@ -447,12 +448,18 @@ apply_player_damage :: proc(damage: f32) {
 		game.shake_timer = HIT_SHAKE_DURATION
 	}
 	remaining_damage := damage
-	if game.player.shield > 0 {
-		absorbed := min(game.player.shield, remaining_damage)
-		game.player.shield -= absorbed
-		remaining_damage -= absorbed
+	if damage > 0 && game.scrap_effect == .Tank && game.player.shield_ready {
+		game.player.shield_ready = false
+		game.player.shield_recharge_timer = max(tuning.scrap_tank_shield_recharge, 0)
+		remaining_damage = 0
 	}
 	if remaining_damage > 0 do game.player.health -= remaining_damage
+}
+
+update_player_shield :: proc(dt: f32) {
+	if game.scrap_effect != .Tank || game.player.shield_ready do return
+	game.player.shield_recharge_timer = max(game.player.shield_recharge_timer - dt, 0)
+	if game.player.shield_recharge_timer <= 0 do game.player.shield_ready = true
 }
 
 // Returns true when a player bullet is moving toward an enemy at close range.
@@ -720,7 +727,8 @@ update_enemies :: proc(dt: f32) {
 apply_scrap_effect :: proc(effect: Scrap_Effect, rarity: Part_Rarity) {
 	game.player.max_health = tuning.player_health
 	game.player.speed = tuning.player_speed
-	game.player.shield = 0
+	game.player.shield_ready = effect == .Tank
+	game.player.shield_recharge_timer = 0
 	game.scrap_effect = effect
 	game.scrap_rarity = rarity
 	scale := rarity_scale(rarity)
@@ -728,18 +736,17 @@ apply_scrap_effect :: proc(effect: Scrap_Effect, rarity: Part_Rarity) {
 	case .Glass:
 		game.player.max_health += tuning.scrap_glass_health * scale
 		game.player.speed += tuning.scrap_glass_speed * scale
-		game.player.shield = tuning.scrap_glass_shield * scale
-		game.message = fmt.ctprintf("%s GLASS SCRAP", rarity_name(rarity))
+		game.message = fmt.ctprintf("%s GLASS SCRAP +5 HP", rarity_name(rarity))
 	case .Tank:
 		game.player.max_health += tuning.scrap_tank_health * scale
 		game.player.speed += tuning.scrap_tank_speed * scale
-		game.player.shield = tuning.scrap_tank_shield * scale
-		game.message = fmt.ctprintf("%s TANK SCRAP", rarity_name(rarity))
+		game.message = fmt.ctprintf("%s TANK SCRAP +5 HP", rarity_name(rarity))
 	case .None:
 		game.message = "SCRAP REMOVED"
 	}
 	game.player.max_health = max(game.player.max_health, 1)
 	game.player.health = min(game.player.health, game.player.max_health)
+	if effect != .None do game.player.health = min(game.player.health + tuning.scrap_pickup_heal, game.player.max_health)
 	game.player.health = max(game.player.health, 1)
 }
 
@@ -792,6 +799,7 @@ update_game :: proc(dt: f32) {
 	}
 	game.hit_flash_timer = max(game.hit_flash_timer - dt, 0)
 	game.shake_timer = max(game.shake_timer - dt, 0)
+	update_player_shield(dt)
 	game.elapsed += dt
 	game.wave = 1 + int(game.elapsed / tuning.wave_duration)
 	game.spawn_timer -= dt

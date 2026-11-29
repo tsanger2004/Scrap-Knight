@@ -237,6 +237,22 @@ draw_hit_flash :: proc() {
 	rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{255, 0, 0, alpha})
 }
 
+draw_shield_status :: proc() {
+	if game.scrap_effect != .Tank do return
+	x := i32(SIDEBAR_X + 25)
+	y := i32(224)
+	rl.DrawRectangle(x, y, 210, 7, rl.Color{35, 45, 55, 255})
+	if game.player.shield_ready {
+		rl.DrawRectangle(x, y, 210, 7, rl.SKYBLUE)
+		rl.DrawText("SHIELD READY", x, y + 9, 12, rl.SKYBLUE)
+	} else {
+		cooldown := max(tuning.scrap_tank_shield_recharge, 0.001)
+		progress := 1 - game.player.shield_recharge_timer / cooldown
+		rl.DrawRectangle(x, y, i32(210 * clamp(progress, 0, 1)), 7, rl.SKYBLUE)
+		rl.DrawText(fmt.ctprintf("SHIELD RECHARGING %.1fs", game.player.shield_recharge_timer), x, y + 9, 12, rl.LIGHTGRAY)
+	}
+}
+
 draw_tutorial :: proc() {
 	rl.ClearBackground(rl.Color{16, 20, 25, 255})
 	rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{25, 31, 35, 255})
@@ -270,8 +286,8 @@ draw_tutorial :: proc() {
 		rl.DrawCircleV(part.pos, 24, glow_color)
 		rl.DrawCircleLines(i32(part.pos.x), i32(part.pos.y), 24, glow_color)
 		if rl.IsTextureValid(assets.scrap_texture) {
-			source_x := 0
-			if part.kind == .Cog do source_x = 16
+			source_x := 16
+			if part.kind == .Cog do source_x = 0
 			if part.kind == .Scrap do source_x = 32
 			rl.DrawTexturePro(
 				assets.scrap_texture,
@@ -319,9 +335,7 @@ draw_tutorial :: proc() {
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, 210, 18, rl.Color{65, 28, 28, 255})
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, i32(210 * max(game.player.health, 0) / game.player.max_health), 18, rl.GREEN)
 	rl.DrawText(fmt.ctprintf("%d / %d", int(max(game.player.health, 0)), int(game.player.max_health)), SIDEBAR_X + 82, 202, 14, rl.WHITE)
-	if game.player.shield > 0 {
-		rl.DrawRectangle(SIDEBAR_X + 25, 224, i32(210 * game.player.shield / 30), 7, rl.SKYBLUE)
-	}
+	draw_shield_status()
 	rl.DrawText("WEAPON PARTS", SIDEBAR_X + 25, 255, 16, rl.GOLD)
 	fuel_name: cstring = "FUEL  NONE"
 	if game.fuel_effect == .Flame do fuel_name = "FUEL  FLAME"
@@ -347,6 +361,7 @@ update_tutorial :: proc(dt: f32) {
 	}
 	game.hit_flash_timer = max(game.hit_flash_timer - dt, 0)
 	game.shake_timer = max(game.shake_timer - dt, 0)
+	update_player_shield(dt)
 	game.elapsed += dt
 
 	if tutorial_step == .Complete {
@@ -428,17 +443,17 @@ update_tutorial :: proc(dt: f32) {
 	case .Explain_Scrap:
 		tutorial_hold_timer -= dt
 		if tutorial_hold_timer <= 0 {
-			tutorial_step = .Collect_Fuel
+			tutorial_step = .Collect_Cog
 			tutorial_target = Vec2{590, 360}
-			spawn_tutorial_part(tutorial_target, .Fuel, .Rare)
+			spawn_tutorial_part(tutorial_target, .Cog, .Epic)
 			tutorial_set_message("COLLECT THE COG", "Epic Cog unlock: TRIDENT firing pattern.")
 		}
-	case .Explain_Fuel:
+	case .Explain_Cog:
 		tutorial_hold_timer -= dt
 		if tutorial_hold_timer <= 0 {
-			tutorial_step = .Collect_Cog
+			tutorial_step = .Collect_Fuel
 			tutorial_target = Vec2{720, 360}
-			spawn_tutorial_part(tutorial_target, .Cog, .Epic)
+			spawn_tutorial_part(tutorial_target, .Fuel, .Rare)
 			tutorial_set_message("COLLECT THE FUEL", "Rare Fuel unlock: TURBO fire.")
 		}
 	case .Collect_Fuel:
@@ -450,11 +465,11 @@ update_tutorial :: proc(dt: f32) {
 				game.fuel_effect = .Turbo
 				game.fuel_rarity = .Rare
 				tutorial_step = .Explain_Fuel
-				tutorial_set_message("COG COLLECTED", "Epic Cog unlock: TRIDENT firing pattern.")
+				tutorial_set_message("FUEL COLLECTED", "Rare Fuel unlock: TURBO fire.")
 				tutorial_hold_timer = 2.5
 			}
 		}
-	case .Explain_Cog:
+	case .Explain_Fuel:
 		tutorial_hold_timer -= dt
 		if tutorial_hold_timer <= 0 {
 			clear_tutorial_entities()
@@ -475,7 +490,7 @@ update_tutorial :: proc(dt: f32) {
 				part.alive = false
 				game.cog_effect = .Spread
 				game.cog_rarity = .Epic
-				tutorial_set_message("FUEL COLLECTED", "Rare Fuel unlock: TURBO fire.")
+				tutorial_set_message("COG COLLECTED", "Epic Cog unlock: TRIDENT firing pattern.")
 				tutorial_hold_timer = 2.5
 				tutorial_step = .Explain_Cog
 			}
@@ -581,8 +596,8 @@ draw_game :: proc() {
 		rl.DrawCircleV(part.pos, glow_radius, glow_color)
 		rl.DrawCircleLines(i32(part.pos.x), i32(part.pos.y), glow_radius, glow_color)
 		if rl.IsTextureValid(assets.scrap_texture) {
-			source_x := 0
-			if part.kind == .Cog do source_x = 16
+			source_x := 16
+			if part.kind == .Cog do source_x = 0
 			if part.kind == .Scrap do source_x = 32
 			rl.DrawTexturePro(
 				assets.scrap_texture,
@@ -624,9 +639,7 @@ draw_game :: proc() {
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, 210, 18, rl.Color{65, 28, 28, 255})
 	rl.DrawRectangle(SIDEBAR_X + 25, 202, i32(210 * max(game.player.health, 0) / game.player.max_health), 18, rl.GREEN)
 	rl.DrawText(fmt.ctprintf("%d / %d", int(max(game.player.health, 0)), int(game.player.max_health)), SIDEBAR_X + 82, 202, 14, rl.WHITE)
-	if game.player.shield > 0 {
-		rl.DrawRectangle(SIDEBAR_X + 25, 224, i32(210 * game.player.shield / 30), 7, rl.SKYBLUE)
-	}
+	draw_shield_status()
 	rl.DrawText("WEAPON PARTS", SIDEBAR_X + 25, 255, 16, rl.GOLD)
 	fuel_name: cstring = "FUEL  NONE"
 	if game.fuel_effect == .Flame do fuel_name = "FUEL  FLAME"

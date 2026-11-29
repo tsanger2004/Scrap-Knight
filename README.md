@@ -132,8 +132,10 @@ only that system's current variant; Fuel, Cog, and Scrap effects can coexist.
   * **Heavy:** adds bonus damage to every shot.
   * **Trident:** fires a center shot and two angled side shots.
 * **Scrap**
-  * **Glass:** 30 less maximum health, 45 movement speed gained, and 15 shield.
-  * **Tank:** 30 more maximum health, 35 movement speed lost, and 25 shield.
+  * **Glass:** 30 less maximum health and 45 movement speed gained, with no shield.
+  * **Tank:** 30 more maximum health, 35 movement speed lost, and a one-hit shield
+    that recharges after 8 seconds.
+  * Every Scrap pickup restores 5 health, up to the current maximum.
 
 All variants and numerical tradeoffs are loaded from `data/game.cfg`, so edits
 can be tested at the next restart without recompiling.

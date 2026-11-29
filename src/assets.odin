@@ -110,10 +110,10 @@ load_tuning :: proc() -> Tuning {
 		cog_spread_angle = 0.18,
 		scrap_glass_health = -30,
 		scrap_glass_speed = 45,
-		scrap_glass_shield = 15,
 		scrap_tank_health = 30,
 		scrap_tank_speed = -35,
-		scrap_tank_shield = 25,
+		scrap_tank_shield_recharge = 8,
+		scrap_pickup_heal = 5,
 		grip_speed_bonus = 18,
 		plating_health_bonus = 12,
 		plating_heal = 20,
@@ -196,10 +196,10 @@ load_tuning :: proc() -> Tuning {
 		case "cog_spread_angle": tuning.cog_spread_angle = f32(value)
 		case "scrap_glass_health": tuning.scrap_glass_health = f32(value)
 		case "scrap_glass_speed": tuning.scrap_glass_speed = f32(value)
-		case "scrap_glass_shield": tuning.scrap_glass_shield = f32(value)
 		case "scrap_tank_health": tuning.scrap_tank_health = f32(value)
 		case "scrap_tank_speed": tuning.scrap_tank_speed = f32(value)
-		case "scrap_tank_shield": tuning.scrap_tank_shield = f32(value)
+		case "scrap_tank_shield_recharge": tuning.scrap_tank_shield_recharge = f32(value)
+		case "scrap_pickup_heal": tuning.scrap_pickup_heal = f32(value)
 		case "grip_speed_bonus": tuning.grip_speed_bonus = f32(value)
 		case "plating_health_bonus": tuning.plating_health_bonus = f32(value)
 		case "plating_heal": tuning.plating_heal = f32(value)
