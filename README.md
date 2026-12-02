@@ -126,11 +126,11 @@ Defeated enemies now drop one of three independent systems. Each pickup replaces
 only that system's current variant; Fuel, Cog, and Scrap effects can coexist.
 
 * **Fuel can**
-  * **Flame:** slower projectiles with bonus damage.
-  * **Turbo:** 45% shorter firing interval.
+  * **Flame:** slower projectiles with bonus damage; 30 shots.
+  * **Turbo:** 45% shorter firing interval; 60 shots to offset its faster firing.
 * **Cog**
-  * **Heavy:** adds bonus damage to every shot.
-  * **Trident:** fires a center shot and two angled side shots.
+  * **Heavy:** adds bonus damage to every shot; 30 shots.
+  * **Trident:** fires a center shot and two angled side shots; 20 firing bursts.
 * **Scrap**
   * **Glass:** 30 less maximum health and 45 movement speed gained, with no shield.
   * **Tank:** 30 more maximum health, 35 movement speed lost, and a one-hit shield
@@ -139,6 +139,9 @@ only that system's current variant; Fuel, Cog, and Scrap effects can coexist.
 
 All variants and numerical tradeoffs are loaded from `data/game.cfg`, so edits
 can be tested at the next restart without recompiling.
+Fuel and Cog durability is spent once per firing trigger. Their remaining shots
+are shown as separate HUD bars; collecting a replacement resets that system's
+capacity. Adjust each variant's shot capacity in `data/game.cfg`.
 
 ### Item rarity
 

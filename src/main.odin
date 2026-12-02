@@ -319,23 +319,24 @@ drop_part :: proc(pos: Vec2) {
 }
 
 // Adds one player bullet.
-fire_one :: proc(direction: Vec2) {
+fire_one :: proc(direction: Vec2) -> bool {
 	damage := 1
-	if game.cog_effect == .Heavy do damage += int(f32(tuning.cog_heavy_damage) * rarity_scale(game.cog_rarity))
-	if game.fuel_effect == .Flame do damage += int(f32(tuning.fuel_flame_damage) * rarity_scale(game.fuel_rarity))
+	if game.cog_effect == .Heavy && game.cog_shots_remaining > 0 do damage += int(f32(tuning.cog_heavy_damage) * rarity_scale(game.cog_rarity))
+	if game.fuel_effect == .Flame && game.fuel_shots_remaining > 0 do damage += int(f32(tuning.fuel_flame_damage) * rarity_scale(game.fuel_rarity))
 	bullet_speed := tuning.bullet_speed
-	if game.fuel_effect == .Flame do bullet_speed = tuning.fuel_flame_speed
+	if game.fuel_effect == .Flame && game.fuel_shots_remaining > 0 do bullet_speed = tuning.fuel_flame_speed
 	for i in 0..<MAX_BULLETS {
 		if game.bullets[i].alive do continue
 		game.bullets[i] = Bullet{
 			pos = game.player.pos,
 			velocity = vec_scale(direction, bullet_speed),
 			damage = damage,
-			flame = game.fuel_effect == .Flame,
+			flame = game.fuel_effect == .Flame && game.fuel_shots_remaining > 0,
 			alive = true,
 		}
-		return
+		return true
 	}
+	return false
 }
 
 // Creates bullets for the active Cog and Fuel firing effects.
@@ -343,26 +344,31 @@ fire :: proc() {
 	mouse := get_logical_mouse_position()
 	direction := vec_normalize(vec_sub(mouse, game.player.pos))
 	if vec_length(direction) < 0.1 do return
-	if game.cog_effect == .Spread {
-		fire_one(direction)
+	fired := false
+	if game.cog_effect == .Spread && game.cog_shots_remaining > 0 {
+		if fire_one(direction) do fired = true
 		spread_count := tuning.cog_spread_count
 		spread_angle := tuning.cog_spread_angle
 		if game.cog_rarity == .Rare do spread_angle *= 1.15
 		if game.cog_rarity == .Epic do spread_angle *= 1.30
-		fire_one(vec_rotate(direction, spread_angle))
-		if spread_count > 2 do fire_one(vec_rotate(direction, -spread_angle))
+		if fire_one(vec_rotate(direction, spread_angle)) do fired = true
+		if spread_count > 2 && fire_one(vec_rotate(direction, -spread_angle)) do fired = true
 		if game.cog_rarity == .Rare {
-			fire_one(vec_rotate(direction, spread_angle * 1.8))
-			fire_one(vec_rotate(direction, -spread_angle * 1.8))
+			if fire_one(vec_rotate(direction, spread_angle * 1.8)) do fired = true
+			if fire_one(vec_rotate(direction, -spread_angle * 1.8)) do fired = true
 		}
 		if game.cog_rarity == .Epic {
-			fire_one(vec_rotate(direction, spread_angle * 1.8))
-			fire_one(vec_rotate(direction, -spread_angle * 1.8))
-			fire_one(vec_rotate(direction, spread_angle * 2.5))
-			fire_one(vec_rotate(direction, -spread_angle * 2.5))
+			if fire_one(vec_rotate(direction, spread_angle * 1.8)) do fired = true
+			if fire_one(vec_rotate(direction, -spread_angle * 1.8)) do fired = true
+			if fire_one(vec_rotate(direction, spread_angle * 2.5)) do fired = true
+			if fire_one(vec_rotate(direction, -spread_angle * 2.5)) do fired = true
 		}
 	} else {
-		fire_one(direction)
+		fired = fire_one(direction)
+	}
+	if fired {
+		if game.fuel_shots_remaining > 0 do game.fuel_shots_remaining -= 1
+		if game.cog_shots_remaining > 0 do game.cog_shots_remaining -= 1
 	}
 }
 
@@ -381,13 +387,13 @@ update_player :: proc(dt: f32) {
 	game.player.invulnerable = max(game.player.invulnerable - dt, 0)
 	game.player.fire_timer -= dt
 	fire_rate := tuning.fire_interval - f32(game.grip_level) * tuning.grip_fire_interval_reduction
-	if game.fuel_effect == .Turbo {
+	if game.fuel_effect == .Turbo && game.fuel_shots_remaining > 0 {
 		turbo_multiplier := tuning.fuel_turbo_fire_multiplier
 		if game.fuel_rarity == .Rare do turbo_multiplier *= 0.88
 		if game.fuel_rarity == .Epic do turbo_multiplier *= 0.76
 		fire_rate *= turbo_multiplier
 	}
-	if game.fuel_effect == .Flame do fire_rate *= 1.10
+	if game.fuel_effect == .Flame && game.fuel_shots_remaining > 0 do fire_rate *= 1.10
 	can_fire := menu_state != .Tutorial || !tutorial_enemy_dormant
 	if can_fire && rl.IsMouseButtonDown(.LEFT) && game.player.fire_timer <= 0 {
 		fire()
@@ -762,18 +768,26 @@ collect_parts :: proc() {
 			game.fuel_rarity = part.rarity
 			if rand.float32() < 0.5 {
 				game.fuel_effect = .Flame
+				game.fuel_shot_capacity = max(tuning.fuel_flame_shots, 0)
+				game.fuel_shots_remaining = game.fuel_shot_capacity
 				game.message = fmt.ctprintf("%s FUEL: FLAME ROUNDS", rarity_name(part.rarity))
 			} else {
 				game.fuel_effect = .Turbo
+				game.fuel_shot_capacity = max(tuning.fuel_turbo_shots, 0)
+				game.fuel_shots_remaining = game.fuel_shot_capacity
 				game.message = fmt.ctprintf("%s FUEL: TURBO FIRE", rarity_name(part.rarity))
 			}
 		case .Cog:
 			game.cog_rarity = part.rarity
 			if rand.float32() < 0.5 {
 				game.cog_effect = .Heavy
+				game.cog_shot_capacity = max(tuning.cog_heavy_shots, 0)
+				game.cog_shots_remaining = game.cog_shot_capacity
 				game.message = fmt.ctprintf("%s COG: HEAVY ROUNDS", rarity_name(part.rarity))
 			} else {
 				game.cog_effect = .Spread
+				game.cog_shot_capacity = max(tuning.cog_spread_shots, 0)
+				game.cog_shots_remaining = game.cog_shot_capacity
 				game.message = fmt.ctprintf("%s COG: SPREAD PATTERN", rarity_name(part.rarity))
 			}
 		case .Scrap:
@@ -894,7 +908,11 @@ main :: proc() {
 		case .Leaderboard:
 			update_leaderboard_menu()
 		}
-		custom_cursor_active := rl.IsTextureValid(assets.crosshair_texture)
+		menu_cursor_active := menu_state == .Main || menu_state == .Settings ||
+			menu_state == .Paused || menu_state == .Leaderboard
+		cursor_texture := assets.crosshair_texture
+		if menu_cursor_active do cursor_texture = assets.arrow_cursor_texture
+		custom_cursor_active := rl.IsTextureValid(cursor_texture)
 		if custom_cursor_active {
 			rl.HideCursor()
 		} else {
@@ -917,7 +935,13 @@ main :: proc() {
 		case .Leaderboard:
 			draw_leaderboard_menu()
 		}
-		if custom_cursor_active do draw_crosshair()
+		if custom_cursor_active {
+			if menu_cursor_active {
+				draw_arrow_cursor()
+			} else {
+				draw_crosshair()
+			}
+		}
 		rl.EndTextureMode()
 		rl.ClearBackground(rl.BLACK)
 		display := get_display_rect()

@@ -11,6 +11,7 @@ level_path: cstring = "data/main_arena.ldtk"
 tileset_path: cstring = "assets/Floor Tileset.png"
 scrap_path: cstring = "assets/Scrap.png"
 crosshair_path: cstring = "assets/Crosshair.png"
+arrow_cursor_path: cstring = "assets/ArrowCursor.png"
 player_path: cstring = "assets/Player.png"
 
 // Loads the first LDtk level, copying tiles and the player spawn into fixed arrays.
@@ -107,9 +108,13 @@ load_tuning :: proc() -> Tuning {
 		fuel_flame_damage = 1,
 		fuel_flame_speed = 520,
 		fuel_turbo_fire_multiplier = 0.55,
+		fuel_flame_shots = 30,
+		fuel_turbo_shots = 60,
 		cog_heavy_damage = 2,
 		cog_spread_count = 3,
 		cog_spread_angle = 0.18,
+		cog_heavy_shots = 30,
+		cog_spread_shots = 20,
 		scrap_glass_health = -30,
 		scrap_glass_speed = 45,
 		scrap_tank_health = 30,
@@ -193,9 +198,13 @@ load_tuning :: proc() -> Tuning {
 		case "fuel_flame_damage": tuning.fuel_flame_damage = int(value)
 		case "fuel_flame_speed": tuning.fuel_flame_speed = f32(value)
 		case "fuel_turbo_fire_multiplier": tuning.fuel_turbo_fire_multiplier = f32(value)
+		case "fuel_flame_shots": tuning.fuel_flame_shots = int(value)
+		case "fuel_turbo_shots": tuning.fuel_turbo_shots = int(value)
 		case "cog_heavy_damage": tuning.cog_heavy_damage = int(value)
 		case "cog_spread_count": tuning.cog_spread_count = int(value)
 		case "cog_spread_angle": tuning.cog_spread_angle = f32(value)
+		case "cog_heavy_shots": tuning.cog_heavy_shots = int(value)
+		case "cog_spread_shots": tuning.cog_spread_shots = int(value)
 		case "scrap_glass_health": tuning.scrap_glass_health = f32(value)
 		case "scrap_glass_speed": tuning.scrap_glass_speed = f32(value)
 		case "scrap_tank_health": tuning.scrap_tank_health = f32(value)
@@ -234,6 +243,10 @@ load_assets :: proc() -> Assets {
 	if !rl.IsTextureValid(crosshair_texture) {
 		fmt.println("ERROR: Could not load assets/Crosshair.png; using the system cursor.")
 	}
+	arrow_cursor_texture := rl.LoadTexture(arrow_cursor_path)
+	if !rl.IsTextureValid(arrow_cursor_texture) {
+		fmt.println("ERROR: Could not load assets/ArrowCursor.png; using the system cursor in menus.")
+	}
 	pickup_sound := rl.LoadSound("assets/pickup.wav")
 	if !rl.IsSoundValid(pickup_sound) {
 		fmt.println("ERROR: Could not load assets/pickup.wav; pickups will be silent.")
@@ -243,6 +256,7 @@ load_assets :: proc() -> Assets {
 		tileset_texture = tileset_texture,
 		scrap_texture = scrap_texture,
 		crosshair_texture = crosshair_texture,
+		arrow_cursor_texture = arrow_cursor_texture,
 		pickup_sound = pickup_sound,
 	}
 }
@@ -253,6 +267,7 @@ unload_assets :: proc(assets: ^Assets) {
 	rl.UnloadTexture(assets.tileset_texture)
 	rl.UnloadTexture(assets.scrap_texture)
 	if rl.IsTextureValid(assets.crosshair_texture) do rl.UnloadTexture(assets.crosshair_texture)
+	if rl.IsTextureValid(assets.arrow_cursor_texture) do rl.UnloadTexture(assets.arrow_cursor_texture)
 	if rl.IsSoundValid(assets.pickup_sound) do rl.UnloadSound(assets.pickup_sound)
 	rl.CloseAudioDevice()
 }

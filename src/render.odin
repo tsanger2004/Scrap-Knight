@@ -58,6 +58,11 @@ draw_crosshair :: proc() {
 	)
 }
 
+draw_arrow_cursor :: proc() {
+	mouse := get_logical_mouse_position()
+	rl.DrawTextureV(assets.arrow_cursor_texture, mouse, rl.WHITE)
+}
+
 draw_player_sprite :: proc(position: Vec2, tint: rl.Color) {
 	size := f32(PLAYER_RENDER_SIZE)
 	half_size := size / 2
@@ -69,6 +74,50 @@ draw_player_sprite :: proc(position: Vec2, tint: rl.Color) {
 		0,
 		tint,
 	)
+}
+
+draw_durability_bar :: proc(label: cstring, shots_remaining, shot_capacity: int, y: i32, color: rl.Color) {
+	bar_x: i32 = SIDEBAR_X + 25
+	bar_width: i32 = 210
+	bar_height: i32 = 12
+	rl.DrawText(label, bar_x, y, 15, rl.LIGHTGRAY)
+	if shot_capacity > 0 {
+		rl.DrawText(fmt.ctprintf("%d / %d", max(shots_remaining, 0), shot_capacity), bar_x + 145, y, 14, rl.WHITE)
+	} else {
+		rl.DrawText("--", bar_x + 175, y, 14, rl.LIGHTGRAY)
+	}
+	bar_y := y + 19
+	rl.DrawRectangle(bar_x, bar_y, bar_width, bar_height, rl.Color{38, 45, 51, 255})
+	if shot_capacity > 0 {
+		fill_ratio := clamp(f32(shots_remaining) / f32(shot_capacity), 0, 1)
+		fill_width := i32(f32(bar_width) * fill_ratio)
+		if fill_width > 0 do rl.DrawRectangle(bar_x, bar_y, fill_width, bar_height, color)
+	}
+}
+
+draw_weapon_status :: proc() {
+	fuel_name: cstring = "FUEL  NONE"
+	fuel_color := rl.ORANGE
+	if game.fuel_effect == .Flame do fuel_name = "FUEL  FLAME"
+	if game.fuel_effect == .Turbo {
+		fuel_name = "FUEL  TURBO"
+		fuel_color = rl.SKYBLUE
+	}
+	draw_durability_bar(fuel_name, game.fuel_shots_remaining, game.fuel_shot_capacity, 282, fuel_color)
+
+	cog_name: cstring = "COG  NONE"
+	cog_color := rl.GOLD
+	if game.cog_effect == .Heavy do cog_name = "COG  HEAVY"
+	if game.cog_effect == .Spread {
+		cog_name = "COG  TRIDENT"
+		cog_color = rl.PURPLE
+	}
+	draw_durability_bar(cog_name, game.cog_shots_remaining, game.cog_shot_capacity, 326, cog_color)
+
+	scrap_name: cstring = "SCRAP  NONE"
+	if game.scrap_effect == .Glass do scrap_name = "SCRAP  GLASS"
+	if game.scrap_effect == .Tank do scrap_name = "SCRAP  TANK"
+	rl.DrawText(scrap_name, SIDEBAR_X + 25, 370, 15, rl.LIGHTGRAY)
 }
 
 menu_button :: proc(label: cstring, y: i32) -> bool {
@@ -132,8 +181,8 @@ draw_menu_background :: proc() {
 
 draw_main_menu :: proc() {
 	draw_menu_background()
-	rl.DrawText("SCRAP KNIGHT", 390, 90, 52, rl.GOLD)
-	rl.DrawText("MAIN QUEST", 520, 150, 24, rl.LIGHTGRAY)
+	rl.DrawText("SCRAP KNIGHT", (SCREEN_W - rl.MeasureText("SCRAP KNIGHT", 52)) / 2, 90, 52, rl.GOLD)
+	rl.DrawText("MAIN QUEST", (SCREEN_W - rl.MeasureText("MAIN QUEST", 24)) / 2, 150, 24, rl.LIGHTGRAY)
 	if menu_button("PLAY", 230) {
 		reset_game()
 		menu_state = .Playing
@@ -364,18 +413,7 @@ draw_tutorial :: proc() {
 	rl.DrawText(fmt.ctprintf("%d / %d", int(max(game.player.health, 0)), int(game.player.max_health)), SIDEBAR_X + 82, 202, 14, rl.WHITE)
 	draw_shield_status()
 	rl.DrawText("WEAPON PARTS", SIDEBAR_X + 25, 255, 16, rl.GOLD)
-	fuel_name: cstring = "FUEL  NONE"
-	if game.fuel_effect == .Flame do fuel_name = "FUEL  FLAME"
-	if game.fuel_effect == .Turbo do fuel_name = "FUEL  TURBO"
-	cog_name: cstring = "COG  NONE"
-	if game.cog_effect == .Heavy do cog_name = "COG  HEAVY"
-	if game.cog_effect == .Spread do cog_name = "COG  TRIDENT"
-	scrap_name: cstring = "SCRAP  NONE"
-	if game.scrap_effect == .Glass do scrap_name = "SCRAP  GLASS"
-	if game.scrap_effect == .Tank do scrap_name = "SCRAP  TANK"
-	rl.DrawText(fuel_name, SIDEBAR_X + 25, 285, 15, rl.LIGHTGRAY)
-	rl.DrawText(cog_name, SIDEBAR_X + 25, 313, 15, rl.LIGHTGRAY)
-	rl.DrawText(scrap_name, SIDEBAR_X + 25, 341, 15, rl.LIGHTGRAY)
+	draw_weapon_status()
 	rl.DrawText("WASD / ARROWS  MOVE", SIDEBAR_X + 25, 510, 14, rl.LIGHTGRAY)
 	rl.DrawText("MOUSE  AIM + FIRE", SIDEBAR_X + 25, 534, 14, rl.LIGHTGRAY)
 	rl.DrawText("COLLECT GLOWING PARTS", SIDEBAR_X + 25, 558, 14, rl.LIGHTGRAY)
@@ -670,18 +708,7 @@ draw_game :: proc() {
 	rl.DrawText(fmt.ctprintf("%d / %d", int(max(game.player.health, 0)), int(game.player.max_health)), SIDEBAR_X + 82, 202, 14, rl.WHITE)
 	draw_shield_status()
 	rl.DrawText("WEAPON PARTS", SIDEBAR_X + 25, 255, 16, rl.GOLD)
-	fuel_name: cstring = "FUEL  NONE"
-	if game.fuel_effect == .Flame do fuel_name = "FUEL  FLAME"
-	if game.fuel_effect == .Turbo do fuel_name = "FUEL  TURBO"
-	cog_name: cstring = "COG  NONE"
-	if game.cog_effect == .Heavy do cog_name = "COG  HEAVY"
-	if game.cog_effect == .Spread do cog_name = "COG  TRIDENT"
-	scrap_name: cstring = "SCRAP  NONE"
-	if game.scrap_effect == .Glass do scrap_name = "SCRAP  GLASS"
-	if game.scrap_effect == .Tank do scrap_name = "SCRAP  TANK"
-	rl.DrawText(fuel_name, SIDEBAR_X + 25, 285, 15, rl.LIGHTGRAY)
-	rl.DrawText(cog_name, SIDEBAR_X + 25, 313, 15, rl.LIGHTGRAY)
-	rl.DrawText(scrap_name, SIDEBAR_X + 25, 341, 15, rl.LIGHTGRAY)
+	draw_weapon_status()
 	rl.DrawText("WASD / ARROWS  MOVE", SIDEBAR_X + 25, 510, 14, rl.LIGHTGRAY)
 	rl.DrawText("MOUSE  AIM + FIRE", SIDEBAR_X + 25, 534, 14, rl.LIGHTGRAY)
 	rl.DrawText("COLLECT GLOWING PARTS", SIDEBAR_X + 25, 558, 14, rl.LIGHTGRAY)
