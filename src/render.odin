@@ -46,6 +46,31 @@ get_logical_mouse_position :: proc() -> Vec2 {
 	}
 }
 
+draw_crosshair :: proc() {
+	mouse := get_logical_mouse_position()
+	rl.DrawTexturePro(
+		assets.crosshair_texture,
+		rl.Rectangle{0, 0, 16, 16},
+		rl.Rectangle{mouse.x - 16, mouse.y - 16, 32, 32},
+		Vec2{0, 0},
+		0,
+		rl.WHITE,
+	)
+}
+
+draw_player_sprite :: proc(position: Vec2, tint: rl.Color) {
+	size := f32(PLAYER_RENDER_SIZE)
+	half_size := size / 2
+	rl.DrawTexturePro(
+		assets.player_texture,
+		rl.Rectangle{0, 0, 32, 32},
+		rl.Rectangle{position.x - half_size, position.y - half_size, size, size},
+		Vec2{0, 0},
+		0,
+		tint,
+	)
+}
+
 menu_button :: proc(label: cstring, y: i32) -> bool {
 	width: i32 = 360
 	height: i32 = 64
@@ -101,7 +126,7 @@ draw_menu_background :: proc() {
 		rl.DrawCircleV(preview.pos, 17, rl.Fade(color, 0.75))
 		rl.DrawCircleV(preview.pos, 8, rl.Fade(rl.Color{50, 35, 30, 255}, 0.75))
 	}
-	rl.DrawTextureV(assets.player_texture, vec_sub(level.player_spawn, Vec2{16, 16}), rl.Fade(rl.LIME, 0.8))
+	draw_player_sprite(level.player_spawn, rl.Fade(rl.WHITE, 0.8))
 	rl.DrawRectangle(0, 0, SCREEN_W, SCREEN_H, rl.Color{8, 12, 16, 150})
 }
 
@@ -311,9 +336,11 @@ draw_tutorial :: proc() {
 		if !enemy.alive do continue
 		draw_enemy(enemy)
 	}
-	player_color := rl.LIME
-	if game.player.invulnerable > 0 do player_color = rl.WHITE
-	rl.DrawTextureV(assets.player_texture, vec_sub(game.player.pos, Vec2{16, 16}), player_color)
+	player_tint := rl.WHITE
+	if game.player.invulnerable > 0 && int(game.elapsed * 24) % 2 == 0 {
+		player_tint = rl.Fade(rl.WHITE, 0.3)
+	}
+	draw_player_sprite(game.player.pos, player_tint)
 	end_shaken_arena()
 	draw_hit_flash()
 
@@ -622,9 +649,11 @@ draw_game :: proc() {
 		if !enemy.alive do continue
 		draw_enemy(enemy)
 	}
-	player_color := rl.LIME
-	if game.player.invulnerable > 0 do player_color = rl.WHITE
-	rl.DrawTextureV(assets.player_texture, vec_sub(game.player.pos, Vec2{16, 16}), player_color)
+	player_tint := rl.WHITE
+	if game.player.invulnerable > 0 && int(game.elapsed * 24) % 2 == 0 {
+		player_tint = rl.Fade(rl.WHITE, 0.3)
+	}
+	draw_player_sprite(game.player.pos, player_tint)
 	aim := vec_normalize(vec_sub(get_logical_mouse_position(), game.player.pos))
 	rl.DrawLineEx(game.player.pos, vec_add(game.player.pos, vec_scale(aim, 28)), 6, rl.DARKGRAY)
 	end_shaken_arena()

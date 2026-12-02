@@ -376,8 +376,8 @@ update_player :: proc(dt: f32) {
 	if rl.IsKeyDown(.D) || rl.IsKeyDown(.RIGHT) do movement.x += 1
 	movement = vec_normalize(movement)
 	game.player.pos = vec_add(game.player.pos, vec_scale(movement, game.player.speed * dt))
-	game.player.pos.x = clamp(game.player.pos.x, 24, ARENA_W - 24)
-	game.player.pos.y = clamp(game.player.pos.y, 24, ARENA_H - 24)
+	game.player.pos.x = clamp(game.player.pos.x, PLAYER_RENDER_HALF_SIZE, ARENA_W - PLAYER_RENDER_HALF_SIZE)
+	game.player.pos.y = clamp(game.player.pos.y, PLAYER_RENDER_HALF_SIZE, ARENA_H - PLAYER_RENDER_HALF_SIZE)
 	game.player.invulnerable = max(game.player.invulnerable - dt, 0)
 	game.player.fire_timer -= dt
 	fire_rate := tuning.fire_interval - f32(game.grip_level) * tuning.grip_fire_interval_reduction
@@ -894,6 +894,12 @@ main :: proc() {
 		case .Leaderboard:
 			update_leaderboard_menu()
 		}
+		custom_cursor_active := rl.IsTextureValid(assets.crosshair_texture)
+		if custom_cursor_active {
+			rl.HideCursor()
+		} else {
+			rl.ShowCursor()
+		}
 		rl.BeginDrawing()
 		rl.BeginTextureMode(menu_target)
 		switch menu_state {
@@ -911,6 +917,7 @@ main :: proc() {
 		case .Leaderboard:
 			draw_leaderboard_menu()
 		}
+		if custom_cursor_active do draw_crosshair()
 		rl.EndTextureMode()
 		rl.ClearBackground(rl.BLACK)
 		display := get_display_rect()

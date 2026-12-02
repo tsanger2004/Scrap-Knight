@@ -8,6 +8,8 @@ SCREEN_H :: 720
 ARENA_W :: 960
 ARENA_H :: 720
 SIDEBAR_X :: ARENA_W
+PLAYER_RENDER_SIZE :: 64
+PLAYER_RENDER_HALF_SIZE :: PLAYER_RENDER_SIZE / 2
 
 MAX_ENEMIES :: 48
 MAX_BULLETS :: 96
@@ -268,5 +270,6 @@ Assets :: struct {
 	player_texture: rl.Texture2D,
 	tileset_texture: rl.Texture2D,
 	scrap_texture: rl.Texture2D,
+	crosshair_texture: rl.Texture2D,
 	pickup_sound: rl.Sound,
 }

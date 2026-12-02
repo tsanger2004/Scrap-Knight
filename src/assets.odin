@@ -10,6 +10,8 @@ config_path: cstring = "data/game.cfg"
 level_path: cstring = "data/main_arena.ldtk"
 tileset_path: cstring = "assets/Floor Tileset.png"
 scrap_path: cstring = "assets/Scrap.png"
+crosshair_path: cstring = "assets/Crosshair.png"
+player_path: cstring = "assets/Player.png"
 
 // Loads the first LDtk level, copying tiles and the player spawn into fixed arrays.
 load_level :: proc() -> Level_Data {
@@ -210,12 +212,16 @@ load_tuning :: proc() -> Tuning {
 	return tuning
 }
 
-// Creates the generated player texture and loads the external tileset and pickup sound.
+// Loads the player sprite and other game assets, generating a fallback player texture if needed.
 load_assets :: proc() -> Assets {
 	rl.InitAudioDevice()
-	image := rl.GenImageChecked(32, 32, 4, 4, rl.LIME, rl.DARKGREEN)
-	player_texture := rl.LoadTextureFromImage(image)
-	rl.UnloadImage(image)
+	player_texture := rl.LoadTexture(player_path)
+	if !rl.IsTextureValid(player_texture) {
+		fmt.println("ERROR: Could not load assets/Player.png; using a generated placeholder.")
+		image := rl.GenImageChecked(32, 32, 4, 4, rl.LIME, rl.DARKGREEN)
+		player_texture = rl.LoadTextureFromImage(image)
+		rl.UnloadImage(image)
+	}
 	tileset_texture := rl.LoadTexture(tileset_path)
 	if !rl.IsTextureValid(tileset_texture) {
 		fmt.println("ERROR: Could not load assets/Floor Tileset.png; arena tiles will be blank.")
@@ -223,6 +229,10 @@ load_assets :: proc() -> Assets {
 	scrap_texture := rl.LoadTexture(scrap_path)
 	if !rl.IsTextureValid(scrap_texture) {
 		fmt.println("ERROR: Could not load assets/Scrap.png; pickup icons will use fallback colors.")
+	}
+	crosshair_texture := rl.LoadTexture(crosshair_path)
+	if !rl.IsTextureValid(crosshair_texture) {
+		fmt.println("ERROR: Could not load assets/Crosshair.png; using the system cursor.")
 	}
 	pickup_sound := rl.LoadSound("assets/pickup.wav")
 	if !rl.IsSoundValid(pickup_sound) {
@@ -232,6 +242,7 @@ load_assets :: proc() -> Assets {
 		player_texture = player_texture,
 		tileset_texture = tileset_texture,
 		scrap_texture = scrap_texture,
+		crosshair_texture = crosshair_texture,
 		pickup_sound = pickup_sound,
 	}
 }
@@ -241,6 +252,7 @@ unload_assets :: proc(assets: ^Assets) {
 	rl.UnloadTexture(assets.player_texture)
 	rl.UnloadTexture(assets.tileset_texture)
 	rl.UnloadTexture(assets.scrap_texture)
+	if rl.IsTextureValid(assets.crosshair_texture) do rl.UnloadTexture(assets.crosshair_texture)
 	if rl.IsSoundValid(assets.pickup_sound) do rl.UnloadSound(assets.pickup_sound)
 	rl.CloseAudioDevice()
 }
