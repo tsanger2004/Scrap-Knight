@@ -10,6 +10,12 @@ ARENA_H :: 720
 SIDEBAR_X :: ARENA_W
 PLAYER_RENDER_SIZE :: 64
 PLAYER_RENDER_HALF_SIZE :: PLAYER_RENDER_SIZE / 2
+CHARGER_RENDER_SIZE :: 64
+CHARGER_RENDER_HALF_SIZE :: CHARGER_RENDER_SIZE / 2
+SCRAPPER_RENDER_SIZE :: 64
+SCRAPPER_RENDER_HALF_SIZE :: SCRAPPER_RENDER_SIZE / 2
+GUNNER_RENDER_SIZE :: 64
+GUNNER_RENDER_HALF_SIZE :: GUNNER_RENDER_SIZE / 2
 
 MAX_ENEMIES :: 48
 MAX_BULLETS :: 96
@@ -98,8 +104,12 @@ Enemy :: struct {
 	// CP4
 	state_timer: f32,
 	charge_direction: Vec2,
+	strafe_direction: Vec2,
+	strafe_cooldown_timer: f32,
 	health: int,
-	burning_timer: f32,
+	burning: bool,
+	burning_tick_timer: f32,
+	damage_flash_timer: f32,
 	// CP4
 	speed: f32,
 	alive: bool,
@@ -240,6 +250,7 @@ Tuning :: struct {
 	gunner_contact_range: f32,
 	gunner_strafe_duration: f32,
 	gunner_strafe_speed_multiplier: f32,
+	gunner_strafe_cooldown: f32,
 	bullet_threat_range: f32,
 	bullet_threat_dot: f32,
 	contact_attack_range: f32,
@@ -247,11 +258,16 @@ Tuning :: struct {
 	damage_invulnerability_duration: f32,
 	enemy_bullet_hit_range: f32,
 	player_bullet_hit_range: f32,
+	charger_player_bullet_hit_range: f32,
+	scrapper_player_bullet_hit_range: f32,
+	gunner_player_bullet_hit_range: f32,
 	part_drop_chance: f32,
 	rarity_rare_chance: f32,
 	rarity_epic_chance: f32,
 	fuel_flame_damage: int,
 	fuel_flame_speed: f32,
+	fuel_flame_burn_damage: int,
+	fuel_flame_burn_interval: f32,
 	fuel_turbo_fire_multiplier: f32,
 	fuel_flame_shots: int,
 	fuel_turbo_shots: int,
@@ -276,9 +292,13 @@ Tuning :: struct {
 // Assets owns the textures and sound shared by the game loop.
 Assets :: struct {
 	player_texture: rl.Texture2D,
+	weapon_texture: rl.Texture2D,
 	tileset_texture: rl.Texture2D,
 	scrap_texture: rl.Texture2D,
 	crosshair_texture: rl.Texture2D,
 	arrow_cursor_texture: rl.Texture2D,
+	charger_texture: rl.Texture2D,
+	scrapper_texture: rl.Texture2D,
+	gunner_texture: rl.Texture2D,
 	pickup_sound: rl.Sound,
 }

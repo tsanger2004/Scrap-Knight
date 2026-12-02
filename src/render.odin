@@ -74,6 +74,27 @@ draw_player_sprite :: proc(position: Vec2, tint: rl.Color) {
 		0,
 		tint,
 	)
+	aim := vec_normalize(vec_sub(get_logical_mouse_position(), position))
+	if vec_length(aim) < 0.1 do aim = Vec2{1, 0}
+	if rl.IsTextureValid(assets.weapon_texture) {
+		weapon_size := f32(32)
+		weapon_orbit_x := f32(PLAYER_RENDER_HALF_SIZE * 0.6)
+		weapon_orbit_y := f32(PLAYER_RENDER_HALF_SIZE - 4)
+		if aim.y < 0 {
+			weapon_orbit_top := f32(PLAYER_RENDER_HALF_SIZE * 0.4)
+			weapon_orbit_y -= (weapon_orbit_y - weapon_orbit_top) * -aim.y
+		}
+		weapon_anchor := vec_add(position, Vec2{aim.x * weapon_orbit_x, aim.y * weapon_orbit_y})
+		weapon_angle := math.atan2(aim.y, aim.x) * 57.29578
+		rl.DrawTexturePro(
+			assets.weapon_texture,
+			rl.Rectangle{0, 0, f32(assets.weapon_texture.width), f32(assets.weapon_texture.height)},
+			rl.Rectangle{weapon_anchor.x, weapon_anchor.y - weapon_size / 2, weapon_size, weapon_size},
+			Vec2{0, weapon_size / 2},
+			weapon_angle,
+			tint,
+		)
+	}
 }
 
 draw_durability_bar :: proc(label: cstring, shots_remaining, shot_capacity: int, y: i32, color: rl.Color) {
@@ -172,8 +193,16 @@ draw_menu_background :: proc() {
 		color := rl.ORANGE
 		if preview.kind == .Charger do color = rl.RED
 		if preview.kind == .Gunner do color = rl.PURPLE
-		rl.DrawCircleV(preview.pos, 17, rl.Fade(color, 0.75))
-		rl.DrawCircleV(preview.pos, 8, rl.Fade(rl.Color{50, 35, 30, 255}, 0.75))
+		if preview.kind == .Charger && rl.IsTextureValid(assets.charger_texture) {
+			draw_enemy_sprite(assets.charger_texture, preview.pos, CHARGER_RENDER_SIZE, rl.Fade(rl.WHITE, 0.75))
+		} else if preview.kind == .Scrapper && rl.IsTextureValid(assets.scrapper_texture) {
+			draw_enemy_sprite(assets.scrapper_texture, preview.pos, SCRAPPER_RENDER_SIZE, rl.Fade(rl.WHITE, 0.75))
+		} else if preview.kind == .Gunner && rl.IsTextureValid(assets.gunner_texture) {
+			draw_enemy_sprite(assets.gunner_texture, preview.pos, GUNNER_RENDER_SIZE, rl.Fade(rl.WHITE, 0.75))
+		} else {
+			rl.DrawCircleV(preview.pos, 17, rl.Fade(color, 0.75))
+			rl.DrawCircleV(preview.pos, 8, rl.Fade(rl.Color{50, 35, 30, 255}, 0.75))
+		}
 	}
 	draw_player_sprite(level.player_spawn, rl.Fade(rl.WHITE, 0.8))
 	rl.DrawRectangle(0, 0, SCREEN_W, SCREEN_H, rl.Color{8, 12, 16, 150})
@@ -234,28 +263,62 @@ draw_leaderboard_menu :: proc() {
 	if menu_button("BACK", 590) do menu_state = .Main
 }
 
+draw_enemy_sprite :: proc(texture: rl.Texture2D, position: Vec2, render_size: i32, tint: rl.Color) {
+	size := f32(render_size)
+	half_size := size / 2
+	rl.DrawTexturePro(
+		texture,
+		rl.Rectangle{0, 0, 32, 32},
+		rl.Rectangle{position.x - half_size, position.y - half_size, size, size},
+		Vec2{0, 0},
+		0,
+		tint,
+	)
+}
+
 draw_enemy :: proc(enemy: Enemy) {
 	color := rl.ORANGE
 	if enemy.kind == .Charger {
 		color = rl.RED
 		if enemy.state == .Charge_Flash && int(enemy.state_timer * 18) % 2 == 0 do color = rl.WHITE
-		if enemy.state == .Charge_Telegraph {
-			indicator_color := rl.Color{255, 190, 40, 255}
-			direction := enemy.charge_direction
-			start := vec_add(enemy.pos, vec_scale(direction, 20))
-			tip := vec_add(enemy.pos, vec_scale(direction, 72))
-			head_base := vec_sub(tip, vec_scale(direction, 14))
-			side := vec_scale(vec_perpendicular(direction), 9)
-			rl.DrawLineEx(start, tip, 6, indicator_color)
-			rl.DrawLineEx(tip, vec_add(head_base, side), 6, indicator_color)
-			rl.DrawLineEx(tip, vec_sub(head_base, side), 6, indicator_color)
-		}
 	}
 	if enemy.kind == .Gunner do color = rl.PURPLE
-	if enemy.burning_timer > 0 do rl.DrawCircleV(enemy.pos, 23, rl.Color{255, 75, 10, 45})
-	rl.DrawCircleV(enemy.pos, 17, color)
-	rl.DrawCircleV(enemy.pos, 8, rl.Color{50, 35, 30, 255})
-	if enemy.burning_timer > 0 {
+	damage_flash := enemy.damage_flash_timer > 0
+	if damage_flash do color = rl.RED
+	if enemy.burning && !damage_flash do rl.DrawCircleV(enemy.pos, 23, rl.Color{255, 75, 10, 45})
+	if enemy.kind == .Charger && rl.IsTextureValid(assets.charger_texture) {
+		sprite_tint := rl.WHITE
+		if enemy.state == .Charge_Flash && int(enemy.state_timer * 18) % 2 == 0 {
+			sprite_tint = rl.Color{255, 185, 185, 255}
+		}
+		if damage_flash do sprite_tint = rl.RED
+		draw_enemy_sprite(assets.charger_texture, enemy.pos, CHARGER_RENDER_SIZE, sprite_tint)
+	} else if enemy.kind == .Scrapper && rl.IsTextureValid(assets.scrapper_texture) {
+		sprite_tint := rl.WHITE
+		if damage_flash do sprite_tint = rl.RED
+		draw_enemy_sprite(assets.scrapper_texture, enemy.pos, SCRAPPER_RENDER_SIZE, sprite_tint)
+	} else if enemy.kind == .Gunner && rl.IsTextureValid(assets.gunner_texture) {
+		sprite_tint := rl.WHITE
+		if damage_flash do sprite_tint = rl.RED
+		draw_enemy_sprite(assets.gunner_texture, enemy.pos, GUNNER_RENDER_SIZE, sprite_tint)
+	} else {
+		rl.DrawCircleV(enemy.pos, 17, color)
+		core_color := rl.Color{50, 35, 30, 255}
+		if damage_flash do core_color = rl.RED
+		rl.DrawCircleV(enemy.pos, 8, core_color)
+	}
+	if enemy.kind == .Charger && enemy.state == .Charge_Telegraph {
+		indicator_color := rl.Color{255, 190, 40, 255}
+		direction := enemy.charge_direction
+		start := vec_add(enemy.pos, vec_scale(direction, 20))
+		tip := vec_add(enemy.pos, vec_scale(direction, 72))
+		head_base := vec_sub(tip, vec_scale(direction, 14))
+		side := vec_scale(vec_perpendicular(direction), 9)
+		rl.DrawLineEx(start, tip, 6, indicator_color)
+		rl.DrawLineEx(tip, vec_add(head_base, side), 6, indicator_color)
+		rl.DrawLineEx(tip, vec_sub(head_base, side), 6, indicator_color)
+	}
+	if enemy.burning && !damage_flash {
 		flame_offsets := [6]Vec2{
 			{-14, -10},
 			{0, -18},
@@ -286,6 +349,13 @@ draw_player_bullet :: proc(bullet: Bullet) {
 		rl.DrawLineEx(trail_start, bullet.pos, 2, rl.Fade(rl.YELLOW, 0.45))
 		rl.DrawCircleV(bullet.pos, 4, rl.YELLOW)
 	}
+}
+
+draw_enemy_bullet :: proc(bullet: Enemy_Bullet) {
+	direction := vec_normalize(bullet.velocity)
+	trail_start := vec_sub(bullet.pos, vec_scale(direction, 10))
+	rl.DrawLineEx(trail_start, bullet.pos, 4, rl.Color{110, 18, 24, 255})
+	rl.DrawLineEx(trail_start, bullet.pos, 2, rl.Color{255, 70, 70, 255})
 }
 
 begin_shaken_arena :: proc() {
@@ -379,7 +449,7 @@ draw_tutorial :: proc() {
 		if bullet.alive do draw_player_bullet(bullet)
 	}
 	for bullet in game.enemy_bullets {
-		if bullet.alive do rl.DrawCircleV(bullet.pos, 5, rl.PURPLE)
+		if bullet.alive do draw_enemy_bullet(bullet)
 	}
 	for enemy in game.enemies {
 		if !enemy.alive do continue
@@ -681,7 +751,7 @@ draw_game :: proc() {
 		if bullet.alive do draw_player_bullet(bullet)
 	}
 	for bullet in game.enemy_bullets {
-		if bullet.alive do rl.DrawCircleV(bullet.pos, 5, rl.PURPLE)
+		if bullet.alive do draw_enemy_bullet(bullet)
 	}
 	for enemy in game.enemies {
 		if !enemy.alive do continue
@@ -692,8 +762,6 @@ draw_game :: proc() {
 		player_tint = rl.Fade(rl.WHITE, 0.3)
 	}
 	draw_player_sprite(game.player.pos, player_tint)
-	aim := vec_normalize(vec_sub(get_logical_mouse_position(), game.player.pos))
-	rl.DrawLineEx(game.player.pos, vec_add(game.player.pos, vec_scale(aim, 28)), 6, rl.DARKGRAY)
 	end_shaken_arena()
 	draw_hit_flash()
 	rl.DrawRectangle(SIDEBAR_X, 0, SCREEN_W - SIDEBAR_X, SCREEN_H, rl.Color{13, 17, 21, 255})

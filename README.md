@@ -12,6 +12,7 @@
 
 **Description:**
 Scrap Knight is a top-down action roguelite game where the player's weapon is built from scavenged mechanical parts. Players must constantly fight, collect new effects, and adapt their weapon to survive increasingly difficult enemies.
+The player's weapon sprite rotates toward the mouse, with its handle anchored near the player.
 
 ---
 
@@ -52,8 +53,12 @@ odin build src -out:scrap_knight.exe
 
 Taking damage briefly flashes the arena red and shakes the playfield. Standard
 shots have a short yellow trail; Flame rounds use a brighter orange glow and
-longer fiery trail, and briefly set enemies they hit ablaze. These effects are
-drawn with Raylib primitives and need no additional visual assets.
+longer fiery trail, and set enemies ablaze until they die, dealing one damage
+every 1.5 seconds. These effects are drawn with Raylib primitives and need no
+additional visual assets. Enemies flash fully red for half a second when hit. All
+three enemies have larger player-bullet
+hit ranges to make their wide sprites easier to hit. Gunner projectiles originate
+from the left-side gun on its sprite.
 
 ## Score and local leaderboard
 
@@ -77,14 +82,17 @@ Enemies use an explicit state machine with combat and movement states:
 * **Chase** - steer directly toward the player's current position.
 * **Attack** - when contact range is reached, apply the existing enemy damage system once.
 * **Recover** - pause for a short wind-up/cooldown, then return to **Attack** if still in range or **Chase** if the player escaped.
-* **Strafe** - Gunners move sideways when a player bullet is approaching, then return to ranged attacking.
+* **Strafe** - Gunners dodge away from the nearest approaching player bullet between shots, then return to ranged attacking. They only dodge at range and respect a cooldown; up close, they retreat steadily instead.
 * **Charge Flash / Charge Telegraph / Charge Dash** - Chargers flash, show a directional warning, then dash along the locked direction.
 
 The transitions are `Chase -> Attack` on contact, `Attack -> Recover` after the hit,
 `Attack -> Chase` if the player leaves range, and `Recover -> Attack/Chase` when
-the cooldown ends. Gunners enter `Strafe` when an incoming player bullet is close
-and moving toward them. Chargers begin their telegraphed dash when the player is
-within their configured charge range. Enemies steer toward the player's current
+the cooldown ends. Gunners can enter `Strafe` only between shots, when an incoming
+player bullet is close, they are outside their close-range zone, and their dodge
+cooldown has expired. Their dodge direction stays fixed for the full strafe, and
+they retreat steadily instead of dodging when the player gets too close. Chargers
+begin their telegraphed dash when the player is within their configured charge range.
+Enemies steer toward the player's current
 position while using separation steering to move around nearby enemies. A final
 overlap-resolution pass keeps their hitboxes from stacking. This fits the open,
 bounded arena without requiring a navigation graph. Scrappers use contact attacks;
@@ -126,11 +134,11 @@ Defeated enemies now drop one of three independent systems. Each pickup replaces
 only that system's current variant; Fuel, Cog, and Scrap effects can coexist.
 
 * **Fuel can**
-  * **Flame:** slower projectiles with bonus damage; 30 shots.
-  * **Turbo:** 45% shorter firing interval; 60 shots to offset its faster firing.
+  * **Flame:** slower projectiles with bonus damage; 8 base shots.
+  * **Turbo:** 45% shorter firing interval; 10 base shots to offset its faster firing.
 * **Cog**
-  * **Heavy:** adds bonus damage to every shot; 30 shots.
-  * **Trident:** fires a center shot and two angled side shots; 20 firing bursts.
+  * **Heavy:** adds bonus damage to every shot; 8 base shots.
+  * **Trident:** fires a center shot and two angled side shots; 6 base firing bursts.
 * **Scrap**
   * **Glass:** 30 less maximum health and 45 movement speed gained, with no shield.
   * **Tank:** 30 more maximum health, 35 movement speed lost, and a one-hit shield
@@ -141,7 +149,8 @@ All variants and numerical tradeoffs are loaded from `data/game.cfg`, so edits
 can be tested at the next restart without recompiling.
 Fuel and Cog durability is spent once per firing trigger. Their remaining shots
 are shown as separate HUD bars; collecting a replacement resets that system's
-capacity. Adjust each variant's shot capacity in `data/game.cfg`.
+capacity. Rare and Epic pickups increase capacity by rarity, capped between 5
+and 15 shots. Adjust each variant's base shot capacity in `data/game.cfg`.
 
 ### Item rarity
 

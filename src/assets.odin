@@ -12,7 +12,11 @@ tileset_path: cstring = "assets/Floor Tileset.png"
 scrap_path: cstring = "assets/Scrap.png"
 crosshair_path: cstring = "assets/Crosshair.png"
 arrow_cursor_path: cstring = "assets/ArrowCursor.png"
+charger_path: cstring = "assets/Charger.png"
+scrapper_path: cstring = "assets/Scrapper.png"
+gunner_path: cstring = "assets/Gunner.png"
 player_path: cstring = "assets/Player.png"
+weapon_path: cstring = "assets/Weapon.png"
 
 // Loads the first LDtk level, copying tiles and the player spawn into fixed arrays.
 load_level :: proc() -> Level_Data {
@@ -93,28 +97,34 @@ load_tuning :: proc() -> Tuning {
 		gunner_attack_range = 300,
 		gunner_retreat_range = 320,
 		gunner_contact_range = 150,
-		gunner_strafe_duration = 0.8,
-		gunner_strafe_speed_multiplier = 2.2,
-		bullet_threat_range = 105,
+		gunner_strafe_duration = 0.35,
+		gunner_strafe_speed_multiplier = 3.5,
+		gunner_strafe_cooldown = 2.0,
+		bullet_threat_range = 150,
 		bullet_threat_dot = 0.65,
 		contact_attack_range = 32,
 		contact_recover_duration = 0.9,
 		damage_invulnerability_duration = 0.65,
 		enemy_bullet_hit_range = 20,
 		player_bullet_hit_range = 22,
+		charger_player_bullet_hit_range = 32,
+		scrapper_player_bullet_hit_range = 32,
+		gunner_player_bullet_hit_range = 32,
 		part_drop_chance = 0.55,
 		rarity_rare_chance = 0.25,
 		rarity_epic_chance = 0.08,
 		fuel_flame_damage = 1,
 		fuel_flame_speed = 520,
+		fuel_flame_burn_damage = 1,
+		fuel_flame_burn_interval = 1.5,
 		fuel_turbo_fire_multiplier = 0.55,
-		fuel_flame_shots = 30,
-		fuel_turbo_shots = 60,
+		fuel_flame_shots = 8,
+		fuel_turbo_shots = 10,
 		cog_heavy_damage = 2,
 		cog_spread_count = 3,
 		cog_spread_angle = 0.18,
-		cog_heavy_shots = 30,
-		cog_spread_shots = 20,
+		cog_heavy_shots = 8,
+		cog_spread_shots = 6,
 		scrap_glass_health = -30,
 		scrap_glass_speed = 45,
 		scrap_tank_health = 30,
@@ -185,6 +195,7 @@ load_tuning :: proc() -> Tuning {
 		case "gunner_contact_range": tuning.gunner_contact_range = f32(value)
 		case "gunner_strafe_duration": tuning.gunner_strafe_duration = f32(value)
 		case "gunner_strafe_speed_multiplier": tuning.gunner_strafe_speed_multiplier = f32(value)
+		case "gunner_strafe_cooldown": tuning.gunner_strafe_cooldown = f32(value)
 		case "bullet_threat_range": tuning.bullet_threat_range = f32(value)
 		case "bullet_threat_dot": tuning.bullet_threat_dot = f32(value)
 		case "contact_attack_range": tuning.contact_attack_range = f32(value)
@@ -192,11 +203,16 @@ load_tuning :: proc() -> Tuning {
 		case "damage_invulnerability_duration": tuning.damage_invulnerability_duration = f32(value)
 		case "enemy_bullet_hit_range": tuning.enemy_bullet_hit_range = f32(value)
 		case "player_bullet_hit_range": tuning.player_bullet_hit_range = f32(value)
+		case "charger_player_bullet_hit_range": tuning.charger_player_bullet_hit_range = f32(value)
+		case "scrapper_player_bullet_hit_range": tuning.scrapper_player_bullet_hit_range = f32(value)
+		case "gunner_player_bullet_hit_range": tuning.gunner_player_bullet_hit_range = f32(value)
 		case "part_drop_chance": tuning.part_drop_chance = f32(value)
 		case "rarity_rare_chance": tuning.rarity_rare_chance = f32(value)
 		case "rarity_epic_chance": tuning.rarity_epic_chance = f32(value)
 		case "fuel_flame_damage": tuning.fuel_flame_damage = int(value)
 		case "fuel_flame_speed": tuning.fuel_flame_speed = f32(value)
+		case "fuel_flame_burn_damage": tuning.fuel_flame_burn_damage = int(value)
+		case "fuel_flame_burn_interval": tuning.fuel_flame_burn_interval = f32(value)
 		case "fuel_turbo_fire_multiplier": tuning.fuel_turbo_fire_multiplier = f32(value)
 		case "fuel_flame_shots": tuning.fuel_flame_shots = int(value)
 		case "fuel_turbo_shots": tuning.fuel_turbo_shots = int(value)
@@ -231,6 +247,10 @@ load_assets :: proc() -> Assets {
 		player_texture = rl.LoadTextureFromImage(image)
 		rl.UnloadImage(image)
 	}
+	weapon_texture := rl.LoadTexture(weapon_path)
+	if !rl.IsTextureValid(weapon_texture) {
+		fmt.println("ERROR: Could not load assets/Weapon.png; player weapon will not be drawn.")
+	}
 	tileset_texture := rl.LoadTexture(tileset_path)
 	if !rl.IsTextureValid(tileset_texture) {
 		fmt.println("ERROR: Could not load assets/Floor Tileset.png; arena tiles will be blank.")
@@ -247,16 +267,32 @@ load_assets :: proc() -> Assets {
 	if !rl.IsTextureValid(arrow_cursor_texture) {
 		fmt.println("ERROR: Could not load assets/ArrowCursor.png; using the system cursor in menus.")
 	}
+	charger_texture := rl.LoadTexture(charger_path)
+	if !rl.IsTextureValid(charger_texture) {
+		fmt.println("ERROR: Could not load assets/Charger.png; using primitive Charger visuals.")
+	}
+	scrapper_texture := rl.LoadTexture(scrapper_path)
+	if !rl.IsTextureValid(scrapper_texture) {
+		fmt.println("ERROR: Could not load assets/Scrapper.png; using primitive Scrapper visuals.")
+	}
+	gunner_texture := rl.LoadTexture(gunner_path)
+	if !rl.IsTextureValid(gunner_texture) {
+		fmt.println("ERROR: Could not load assets/Gunner.png; using primitive Gunner visuals.")
+	}
 	pickup_sound := rl.LoadSound("assets/pickup.wav")
 	if !rl.IsSoundValid(pickup_sound) {
 		fmt.println("ERROR: Could not load assets/pickup.wav; pickups will be silent.")
 	}
 	return Assets{
 		player_texture = player_texture,
+		weapon_texture = weapon_texture,
 		tileset_texture = tileset_texture,
 		scrap_texture = scrap_texture,
 		crosshair_texture = crosshair_texture,
 		arrow_cursor_texture = arrow_cursor_texture,
+		charger_texture = charger_texture,
+		scrapper_texture = scrapper_texture,
+		gunner_texture = gunner_texture,
 		pickup_sound = pickup_sound,
 	}
 }
@@ -264,10 +300,14 @@ load_assets :: proc() -> Assets {
 // Releases every Raylib resource acquired by load_assets.
 unload_assets :: proc(assets: ^Assets) {
 	rl.UnloadTexture(assets.player_texture)
+	if rl.IsTextureValid(assets.weapon_texture) do rl.UnloadTexture(assets.weapon_texture)
 	rl.UnloadTexture(assets.tileset_texture)
 	rl.UnloadTexture(assets.scrap_texture)
 	if rl.IsTextureValid(assets.crosshair_texture) do rl.UnloadTexture(assets.crosshair_texture)
 	if rl.IsTextureValid(assets.arrow_cursor_texture) do rl.UnloadTexture(assets.arrow_cursor_texture)
+	if rl.IsTextureValid(assets.charger_texture) do rl.UnloadTexture(assets.charger_texture)
+	if rl.IsTextureValid(assets.scrapper_texture) do rl.UnloadTexture(assets.scrapper_texture)
+	if rl.IsTextureValid(assets.gunner_texture) do rl.UnloadTexture(assets.gunner_texture)
 	if rl.IsSoundValid(assets.pickup_sound) do rl.UnloadSound(assets.pickup_sound)
 	rl.CloseAudioDevice()
 }

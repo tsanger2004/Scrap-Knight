@@ -31,7 +31,6 @@ leaderboard: Leaderboard
 leaderboard_path: cstring = "data/leaderboard.txt"
 HIT_FLASH_DURATION :: 0.16
 HIT_SHAKE_DURATION :: 0.20
-BURNING_DURATION :: 1.25
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -60,6 +59,9 @@ rarity_scale :: proc(rarity: Part_Rarity) -> f32 {
 	case .Epic: return 1.5
 	}
 	return 1
+}
+shot_capacity_for_rarity :: proc(base_capacity: int, rarity: Part_Rarity) -> int {
+	return clamp(int(f32(base_capacity) * rarity_scale(rarity)), 5, 15)
 }
 rarity_name :: proc(rarity: Part_Rarity) -> cstring {
 	switch rarity {
@@ -256,6 +258,13 @@ start_tutorial :: proc() {
 
 // Finds an inactive enemy slot and spawns a tuned enemy on a random arena edge.
 // CP4
+enemy_boundary_margin :: proc(kind: Enemy_Kind) -> f32 {
+	if kind == .Charger do return f32(CHARGER_RENDER_HALF_SIZE)
+	if kind == .Scrapper do return f32(SCRAPPER_RENDER_HALF_SIZE)
+	if kind == .Gunner do return f32(GUNNER_RENDER_HALF_SIZE)
+	return 24
+}
+
 spawn_enemy :: proc() {
 	for i in 0..<MAX_ENEMIES {
 		if game.enemies[i].alive do continue
@@ -279,6 +288,9 @@ spawn_enemy :: proc() {
 			health += tuning.charger_health_bonus
 			speed *= tuning.charger_speed_multiplier
 		}
+		margin := enemy_boundary_margin(kind)
+		pos.x = clamp(pos.x, margin, f32(ARENA_W) - margin)
+		pos.y = clamp(pos.y, margin, f32(ARENA_H) - margin)
 		game.enemies[i] = Enemy{
 			pos = pos,
 			kind = kind,
@@ -296,9 +308,10 @@ fire_enemy_bullet :: proc(enemy: ^Enemy) {
 	for i in 0..<MAX_ENEMY_BULLETS {
 		bullet := &game.enemy_bullets[i]
 		if bullet.alive do continue
-		direction := vec_normalize(vec_sub(game.player.pos, enemy.pos))
+		muzzle_pos := vec_add(enemy.pos, Vec2{-20, 0})
+		direction := vec_normalize(vec_sub(game.player.pos, muzzle_pos))
 		bullet^ = Enemy_Bullet{
-			pos = enemy.pos,
+			pos = muzzle_pos,
 			velocity = vec_scale(direction, tuning.gunner_bullet_speed),
 			damage = tuning.gunner_damage,
 			alive = true,
@@ -401,8 +414,33 @@ update_player :: proc(dt: f32) {
 	}
 }
 
-// Advances bullets and resolves their first enemy collision.
+kill_enemy :: proc(enemy: ^Enemy) {
+	enemy.alive = false
+	game.kills += 1
+	game.score += score_for_enemy(enemy.kind, game.wave)
+	if menu_state != .Tutorial {
+		if rand.float32() < tuning.part_drop_chance do drop_part(enemy.pos)
+	}
+}
+
+// Advances burning damage and bullets, resolving each enemy's first collision.
 update_bullets :: proc(dt: f32) {
+	for i in 0..<MAX_ENEMIES {
+		enemy := &game.enemies[i]
+		if !enemy.alive do continue
+		enemy.damage_flash_timer = max(enemy.damage_flash_timer - dt, 0)
+		if enemy.burning {
+			enemy.burning_tick_timer -= dt
+			if enemy.burning_tick_timer <= 0 {
+				enemy.health -= tuning.fuel_flame_burn_damage
+				enemy.damage_flash_timer = 0.5
+				enemy.burning_tick_timer += tuning.fuel_flame_burn_interval
+				if enemy.health <= 0 {
+					kill_enemy(enemy)
+				}
+			}
+		}
+	}
 	for i in 0..<MAX_BULLETS {
 		bullet := &game.bullets[i]
 		if !bullet.alive do continue
@@ -413,17 +451,20 @@ update_bullets :: proc(dt: f32) {
 		}
 		for j in 0..<MAX_ENEMIES {
 			enemy := &game.enemies[j]
-			if !enemy.alive || distance(bullet.pos, enemy.pos) > tuning.player_bullet_hit_range do continue
+			hit_range := tuning.player_bullet_hit_range
+			if enemy.kind == .Charger do hit_range = tuning.charger_player_bullet_hit_range
+			if enemy.kind == .Scrapper do hit_range = tuning.scrapper_player_bullet_hit_range
+			if enemy.kind == .Gunner do hit_range = tuning.gunner_player_bullet_hit_range
+			if !enemy.alive || distance(bullet.pos, enemy.pos) > hit_range do continue
 			enemy.health -= bullet.damage
-			if bullet.flame do enemy.burning_timer = BURNING_DURATION
+			enemy.damage_flash_timer = 0.5
+			if bullet.flame && !enemy.burning {
+				enemy.burning = true
+				enemy.burning_tick_timer = tuning.fuel_flame_burn_interval
+			}
 			bullet.alive = false
 			if enemy.health <= 0 {
-				enemy.alive = false
-				game.kills += 1
-				game.score += score_for_enemy(enemy.kind, game.wave)
-				if menu_state != .Tutorial {
-					if rand.float32() < tuning.part_drop_chance do drop_part(enemy.pos)
-				}
+				kill_enemy(enemy)
 			}
 			break
 		}
@@ -468,34 +509,47 @@ update_player_shield :: proc(dt: f32) {
 	if game.player.shield_recharge_timer <= 0 do game.player.shield_ready = true
 }
 
-// Returns true when a player bullet is moving toward an enemy at close range.
-bullet_threatens_enemy :: proc(enemy: ^Enemy) -> bool {
+// Starts one committed Gunner dodge away from the nearest approaching bullet.
+// CP4
+begin_gunner_strafe :: proc(enemy: ^Enemy, index: int) -> bool {
+	closest_bullet: Bullet
+	closest_distance := tuning.bullet_threat_range
+	found_threat := false
 	for bullet in game.bullets {
 		if !bullet.alive do continue
 		to_enemy := vec_sub(enemy.pos, bullet.pos)
-		if distance(bullet.pos, enemy.pos) < tuning.bullet_threat_range && vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) > tuning.bullet_threat_dot {
-			return true
+		bullet_distance := distance(bullet.pos, enemy.pos)
+		if bullet_distance >= tuning.bullet_threat_range ||
+			vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) <= tuning.bullet_threat_dot {
+			continue
+		}
+		if !found_threat || bullet_distance < closest_distance {
+			closest_bullet = bullet
+			closest_distance = bullet_distance
+			found_threat = true
 		}
 	}
-	return false
+	if !found_threat do return false
+
+	bullet_direction := vec_normalize(closest_bullet.velocity)
+	side := vec_perpendicular(bullet_direction)
+	cross_track := vec_dot(vec_sub(enemy.pos, closest_bullet.pos), side)
+	if cross_track < 0 || (cross_track > -0.001 && cross_track < 0.001 && index % 2 != 0) {
+		side = vec_scale(side, -1)
+	}
+	enemy.strafe_direction = side
+	enemy.state = .Strafe
+	enemy.state_timer = tuning.gunner_strafe_duration
+	enemy.strafe_cooldown_timer = tuning.gunner_strafe_cooldown
+	return true
 }
 
-// Moves a Gunner sideways relative to the nearest incoming bullet.
-// CP4
-strafe_from_bullets :: proc(enemy: ^Enemy, index: int, positions: []Vec2, dt: f32) {
-	for bullet in game.bullets {
-		if !bullet.alive do continue
-		to_enemy := vec_sub(enemy.pos, bullet.pos)
-		if distance(bullet.pos, enemy.pos) >= tuning.bullet_threat_range || vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) <= tuning.bullet_threat_dot do continue
-		side := vec_perpendicular(vec_normalize(bullet.velocity))
-		if vec_dot(side, vec_sub(enemy.pos, game.player.pos)) < 0 do side = vec_scale(side, -1)
-		separation := enemy_separation(index, positions)
-		side = vec_normalize(vec_add(side, vec_scale(separation, 6.0)))
-		enemy.pos = vec_add(enemy.pos, vec_scale(side, enemy.speed * tuning.gunner_strafe_speed_multiplier * dt))
-		enemy.pos.x = clamp(enemy.pos.x, 24, ARENA_W - 24)
-		enemy.pos.y = clamp(enemy.pos.y, 24, ARENA_H - 24)
-		return
-	}
+// Moves a Gunner along the direction selected when its dodge began.
+strafe_from_bullets :: proc(enemy: ^Enemy, dt: f32) {
+	enemy.pos = vec_add(enemy.pos, vec_scale(enemy.strafe_direction, enemy.speed * tuning.gunner_strafe_speed_multiplier * dt))
+	margin := enemy_boundary_margin(enemy.kind)
+	enemy.pos.x = clamp(enemy.pos.x, margin, f32(ARENA_W) - margin)
+	enemy.pos.y = clamp(enemy.pos.y, margin, f32(ARENA_H) - margin)
 }
 
 enemy_separation :: proc(index: int, positions: []Vec2) -> Vec2 {
@@ -543,10 +597,12 @@ resolve_enemy_overlaps :: proc() {
 				push := vec_scale(vec_normalize(offset), (minimum_gap - gap) * 0.5)
 				game.enemies[i].pos = vec_add(game.enemies[i].pos, push)
 				game.enemies[j].pos = vec_sub(game.enemies[j].pos, push)
-				game.enemies[i].pos.x = clamp(game.enemies[i].pos.x, 24, ARENA_W - 24)
-				game.enemies[i].pos.y = clamp(game.enemies[i].pos.y, 24, ARENA_H - 24)
-				game.enemies[j].pos.x = clamp(game.enemies[j].pos.x, 24, ARENA_W - 24)
-				game.enemies[j].pos.y = clamp(game.enemies[j].pos.y, 24, ARENA_H - 24)
+				i_margin := enemy_boundary_margin(game.enemies[i].kind)
+				j_margin := enemy_boundary_margin(game.enemies[j].kind)
+				game.enemies[i].pos.x = clamp(game.enemies[i].pos.x, i_margin, f32(ARENA_W) - i_margin)
+				game.enemies[i].pos.y = clamp(game.enemies[i].pos.y, i_margin, f32(ARENA_H) - i_margin)
+				game.enemies[j].pos.x = clamp(game.enemies[j].pos.x, j_margin, f32(ARENA_W) - j_margin)
+				game.enemies[j].pos.y = clamp(game.enemies[j].pos.y, j_margin, f32(ARENA_H) - j_margin)
 			}
 		}
 	}
@@ -562,7 +618,7 @@ update_enemies :: proc(dt: f32) {
 	for i in 0..<MAX_ENEMIES {
 		enemy := &game.enemies[i]
 		if !enemy.alive do continue
-		enemy.burning_timer = max(enemy.burning_timer - dt, 0)
+		enemy.strafe_cooldown_timer = max(enemy.strafe_cooldown_timer - dt, 0)
 
 		if menu_state == .Tutorial && tutorial_enemy_dormant &&
 			(tutorial_step == .Approach_Enemy || tutorial_step == .Shoot_Enemy) {
@@ -585,12 +641,6 @@ update_enemies :: proc(dt: f32) {
 				enemy.charge_direction = vec_normalize(vec_sub(game.player.pos, enemy.pos))
 				enemy.state = .Charge_Flash
 				enemy.state_timer = tuning.charger_flash_duration
-				continue
-			}
-			if enemy.kind == .Gunner && bullet_threatens_enemy(enemy) {
-				// CP4
-				enemy.state = .Strafe
-				enemy.state_timer = tuning.gunner_strafe_duration
 				continue
 			}
 			if enemy.kind == .Gunner && distance(enemy.pos, game.player.pos) < tuning.gunner_attack_range {
@@ -631,8 +681,9 @@ update_enemies :: proc(dt: f32) {
 			}
 			dash_speed := enemy.speed * tuning.charger_dash_speed_multiplier
 			enemy.pos = vec_add(enemy.pos, vec_scale(enemy.charge_direction, dash_speed * dt))
-			enemy.pos.x = clamp(enemy.pos.x, 24, ARENA_W - 24)
-			enemy.pos.y = clamp(enemy.pos.y, 24, ARENA_H - 24)
+			margin := enemy_boundary_margin(enemy.kind)
+			enemy.pos.x = clamp(enemy.pos.x, margin, f32(ARENA_W) - margin)
+			enemy.pos.y = clamp(enemy.pos.y, margin, f32(ARENA_H) - margin)
 			if distance(enemy.pos, game.player.pos) < tuning.contact_attack_range {
 				if game.player.invulnerable <= 0 {
 					apply_player_damage(f32(tuning.charger_damage))
@@ -649,18 +700,19 @@ update_enemies :: proc(dt: f32) {
 			}
 		case .Attack:
 			if enemy.kind == .Gunner {
-				if bullet_threatens_enemy(enemy) {
-					// CP4
-					enemy.state = .Strafe
-					enemy.state_timer = tuning.gunner_strafe_duration
-				} else if distance(enemy.pos, game.player.pos) > tuning.gunner_retreat_range {
+				player_distance := distance(enemy.pos, game.player.pos)
+				if player_distance > tuning.gunner_retreat_range {
 					// CP4
 					enemy.state = .Chase
-				} else if distance(enemy.pos, game.player.pos) < tuning.gunner_contact_range {
-					// CP4
-					enemy.state = .Strafe
-					enemy.state_timer = tuning.gunner_strafe_duration
 				} else {
+					if player_distance < tuning.gunner_contact_range {
+						retreat_direction := vec_normalize(vec_sub(enemy.pos, game.player.pos))
+						if vec_length(retreat_direction) < 0.001 do retreat_direction = Vec2{1, 0}
+						enemy.pos = vec_add(enemy.pos, vec_scale(retreat_direction, enemy.speed * dt))
+						margin := enemy_boundary_margin(enemy.kind)
+						enemy.pos.x = clamp(enemy.pos.x, margin, f32(ARENA_W) - margin)
+						enemy.pos.y = clamp(enemy.pos.y, margin, f32(ARENA_H) - margin)
+					}
 					enemy.state_timer -= dt
 					if enemy.state_timer <= 0 {
 						fire_enemy_bullet(enemy)
@@ -686,14 +738,19 @@ update_enemies :: proc(dt: f32) {
 			enemy.state = .Recover
 			enemy.state_timer = tuning.contact_recover_duration
 		case .Recover:
+			if enemy.kind == .Gunner {
+				player_distance := distance(enemy.pos, game.player.pos)
+				if player_distance >= tuning.gunner_contact_range &&
+					enemy.strafe_cooldown_timer <= 0 &&
+					begin_gunner_strafe(enemy, i) {
+					continue
+				}
+			}
 			enemy.state_timer -= dt
 			if enemy.state_timer <= 0 {
 				if enemy.kind == .Gunner {
-					if bullet_threatens_enemy(enemy) {
-						// CP4
-						enemy.state = .Strafe
-						enemy.state_timer = tuning.gunner_strafe_duration
-					} else if distance(enemy.pos, game.player.pos) > tuning.gunner_retreat_range {
+					player_distance := distance(enemy.pos, game.player.pos)
+					if player_distance > tuning.gunner_retreat_range {
 						// CP4
 						enemy.state = .Chase
 					} else {
@@ -714,7 +771,7 @@ update_enemies :: proc(dt: f32) {
 				enemy.state = .Chase
 				continue
 			}
-			strafe_from_bullets(enemy, i, positions, dt)
+			strafe_from_bullets(enemy, dt)
 			enemy.state_timer -= dt
 			if enemy.state_timer <= 0 {
 				if distance(enemy.pos, game.player.pos) > tuning.gunner_retreat_range {
@@ -768,12 +825,12 @@ collect_parts :: proc() {
 			game.fuel_rarity = part.rarity
 			if rand.float32() < 0.5 {
 				game.fuel_effect = .Flame
-				game.fuel_shot_capacity = max(tuning.fuel_flame_shots, 0)
+				game.fuel_shot_capacity = shot_capacity_for_rarity(tuning.fuel_flame_shots, part.rarity)
 				game.fuel_shots_remaining = game.fuel_shot_capacity
 				game.message = fmt.ctprintf("%s FUEL: FLAME ROUNDS", rarity_name(part.rarity))
 			} else {
 				game.fuel_effect = .Turbo
-				game.fuel_shot_capacity = max(tuning.fuel_turbo_shots, 0)
+				game.fuel_shot_capacity = shot_capacity_for_rarity(tuning.fuel_turbo_shots, part.rarity)
 				game.fuel_shots_remaining = game.fuel_shot_capacity
 				game.message = fmt.ctprintf("%s FUEL: TURBO FIRE", rarity_name(part.rarity))
 			}
@@ -781,12 +838,12 @@ collect_parts :: proc() {
 			game.cog_rarity = part.rarity
 			if rand.float32() < 0.5 {
 				game.cog_effect = .Heavy
-				game.cog_shot_capacity = max(tuning.cog_heavy_shots, 0)
+				game.cog_shot_capacity = shot_capacity_for_rarity(tuning.cog_heavy_shots, part.rarity)
 				game.cog_shots_remaining = game.cog_shot_capacity
 				game.message = fmt.ctprintf("%s COG: HEAVY ROUNDS", rarity_name(part.rarity))
 			} else {
 				game.cog_effect = .Spread
-				game.cog_shot_capacity = max(tuning.cog_spread_shots, 0)
+				game.cog_shot_capacity = shot_capacity_for_rarity(tuning.cog_spread_shots, part.rarity)
 				game.cog_shots_remaining = game.cog_shot_capacity
 				game.message = fmt.ctprintf("%s COG: SPREAD PATTERN", rarity_name(part.rarity))
 			}
@@ -857,13 +914,14 @@ update_menu_preview :: proc(dt: f32) {
 		if preview.kind == .Charger do speed = 48
 		if preview.kind == .Gunner do speed = 28
 		preview.pos = vec_add(preview.pos, vec_scale(preview.direction, speed * dt))
-		if preview.pos.x < 30 || preview.pos.x > SCREEN_W - 30 {
+		margin := enemy_boundary_margin(preview.kind)
+		if preview.pos.x < margin || preview.pos.x > f32(SCREEN_W) - margin {
 			preview.direction.x *= -1
-			preview.pos.x = clamp(preview.pos.x, 30, SCREEN_W - 30)
+			preview.pos.x = clamp(preview.pos.x, margin, f32(SCREEN_W) - margin)
 		}
-		if preview.pos.y < 30 || preview.pos.y > ARENA_H - 30 {
+		if preview.pos.y < margin || preview.pos.y > f32(ARENA_H) - margin {
 			preview.direction.y *= -1
-			preview.pos.y = clamp(preview.pos.y, 30, ARENA_H - 30)
+			preview.pos.y = clamp(preview.pos.y, margin, f32(ARENA_H) - margin)
 		}
 	}
 }
