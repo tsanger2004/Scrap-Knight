@@ -55,10 +55,16 @@ Taking damage briefly flashes the arena red and shakes the playfield. Standard
 shots have a short yellow trail; Flame rounds use a brighter orange glow and
 longer fiery trail, and set enemies ablaze until they die, dealing one damage
 every 1.5 seconds. These effects are drawn with Raylib primitives and need no
-additional visual assets. Enemies flash fully red for half a second when hit. All
-three enemies have larger player-bullet
+additional visual assets. Enemies flash fully red for half a second when hit;
+the player and enemies also use a varied-pitch metal impact sound that cues
+projectile hits about 0.1 seconds before impact.
+All three enemies have larger player-bullet
 hit ranges to make their wide sprites easier to hit. Gunner projectiles originate
-from the left-side gun on its sprite.
+from the left-side gun on its sprite; the Gunner swoosh cues its dash 0.5 seconds
+ahead using `assets/swoosh.mp3`, and
+Charger dashes use `assets/charger.wav`. `assets/Nolan's Game-Menu Music.mp3`
+loops continuously through menus and gameplay. Player and enemy shots use
+`assets/gunshotsfx.wav`.
 
 ## Score and local leaderboard
 

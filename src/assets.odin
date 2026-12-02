@@ -17,6 +17,7 @@ scrapper_path: cstring = "assets/Scrapper.png"
 gunner_path: cstring = "assets/Gunner.png"
 player_path: cstring = "assets/Player.png"
 weapon_path: cstring = "assets/Weapon.png"
+menu_music_path: cstring = "assets/Nolan's Game-Menu Music.mp3"
 
 // Loads the first LDtk level, copying tiles and the player spawn into fixed arrays.
 load_level :: proc() -> Level_Data {
@@ -100,6 +101,7 @@ load_tuning :: proc() -> Tuning {
 		gunner_strafe_duration = 0.35,
 		gunner_strafe_speed_multiplier = 3.5,
 		gunner_strafe_cooldown = 2.0,
+		gunner_dash_sound_lead_time = 0.5,
 		bullet_threat_range = 150,
 		bullet_threat_dot = 0.65,
 		contact_attack_range = 32,
@@ -196,6 +198,7 @@ load_tuning :: proc() -> Tuning {
 		case "gunner_strafe_duration": tuning.gunner_strafe_duration = f32(value)
 		case "gunner_strafe_speed_multiplier": tuning.gunner_strafe_speed_multiplier = f32(value)
 		case "gunner_strafe_cooldown": tuning.gunner_strafe_cooldown = f32(value)
+		case "gunner_dash_sound_lead_time": tuning.gunner_dash_sound_lead_time = f32(value)
 		case "bullet_threat_range": tuning.bullet_threat_range = f32(value)
 		case "bullet_threat_dot": tuning.bullet_threat_dot = f32(value)
 		case "contact_attack_range": tuning.contact_attack_range = f32(value)
@@ -283,6 +286,30 @@ load_assets :: proc() -> Assets {
 	if !rl.IsSoundValid(pickup_sound) {
 		fmt.println("ERROR: Could not load assets/pickup.wav; pickups will be silent.")
 	}
+	metal_hit_sound := rl.LoadSound("assets/Metal.wav")
+	if !rl.IsSoundValid(metal_hit_sound) {
+		fmt.println("ERROR: Could not load assets/Metal.wav; hit sounds will be silent.")
+	}
+	gunshot_sound := rl.LoadSound("assets/gunshotsfx.wav")
+	if rl.IsSoundValid(gunshot_sound) {
+		rl.SetSoundVolume(gunshot_sound, 0.25)
+	} else {
+		fmt.println("ERROR: Could not load assets/gunshotsfx.wav; gunshots will be silent.")
+	}
+	gunner_dash_sound := rl.LoadSound("assets/swoosh.mp3")
+	if !rl.IsSoundValid(gunner_dash_sound) {
+		fmt.println("ERROR: Could not load assets/swoosh.mp3; Gunner dashes will be silent.")
+	}
+	charger_dash_sound := rl.LoadSound("assets/charger.wav")
+	if rl.IsSoundValid(charger_dash_sound) {
+		rl.SetSoundVolume(charger_dash_sound, 2.4)
+	} else {
+		fmt.println("ERROR: Could not load assets/charger.wav; Charger dashes will be silent.")
+	}
+	menu_music := rl.LoadMusicStream(menu_music_path)
+	if !rl.IsMusicValid(menu_music) {
+		fmt.println("ERROR: Could not load Nolan's Game-Menu Music.mp3; background music will be silent.")
+	}
 	return Assets{
 		player_texture = player_texture,
 		weapon_texture = weapon_texture,
@@ -294,6 +321,11 @@ load_assets :: proc() -> Assets {
 		scrapper_texture = scrapper_texture,
 		gunner_texture = gunner_texture,
 		pickup_sound = pickup_sound,
+		metal_hit_sound = metal_hit_sound,
+		gunshot_sound = gunshot_sound,
+		gunner_dash_sound = gunner_dash_sound,
+		charger_dash_sound = charger_dash_sound,
+		menu_music = menu_music,
 	}
 }
 
@@ -309,5 +341,10 @@ unload_assets :: proc(assets: ^Assets) {
 	if rl.IsTextureValid(assets.scrapper_texture) do rl.UnloadTexture(assets.scrapper_texture)
 	if rl.IsTextureValid(assets.gunner_texture) do rl.UnloadTexture(assets.gunner_texture)
 	if rl.IsSoundValid(assets.pickup_sound) do rl.UnloadSound(assets.pickup_sound)
+	if rl.IsSoundValid(assets.metal_hit_sound) do rl.UnloadSound(assets.metal_hit_sound)
+	if rl.IsSoundValid(assets.gunshot_sound) do rl.UnloadSound(assets.gunshot_sound)
+	if rl.IsSoundValid(assets.gunner_dash_sound) do rl.UnloadSound(assets.gunner_dash_sound)
+	if rl.IsSoundValid(assets.charger_dash_sound) do rl.UnloadSound(assets.charger_dash_sound)
+	if rl.IsMusicValid(assets.menu_music) do rl.UnloadMusicStream(assets.menu_music)
 	rl.CloseAudioDevice()
 }

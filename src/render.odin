@@ -649,14 +649,20 @@ update_tutorial :: proc(dt: f32) {
 
 update_settings :: proc() {
 	if rl.IsKeyPressed(.ESCAPE) do menu_state = .Main
-	slider := rl.Rectangle{440, 300, 400, 24}
+	master_slider := rl.Rectangle{440, 300, 400, 24}
+	music_slider := rl.Rectangle{440, 390, 400, 24}
 	mouse := get_logical_mouse_position()
-	if rl.IsMouseButtonDown(.LEFT) && rl.CheckCollisionPointRec(mouse, rl.Rectangle{slider.x - 10, slider.y - 10, slider.width + 20, slider.height + 20}) {
-		menu_volume = (mouse.x - slider.x) / slider.width
+	if rl.IsMouseButtonDown(.LEFT) && rl.CheckCollisionPointRec(mouse, rl.Rectangle{master_slider.x - 10, master_slider.y - 10, master_slider.width + 20, master_slider.height + 20}) {
+		menu_volume = (mouse.x - master_slider.x) / master_slider.width
 		menu_volume = clamp(menu_volume, 0, 1)
 		rl.SetMasterVolume(menu_volume)
 	}
-	toggle := rl.Rectangle{440, 390, 200, 54}
+	if rl.IsMouseButtonDown(.LEFT) && rl.CheckCollisionPointRec(mouse, rl.Rectangle{music_slider.x - 10, music_slider.y - 10, music_slider.width + 20, music_slider.height + 20}) {
+		menu_music_volume = (mouse.x - music_slider.x) / music_slider.width
+		menu_music_volume = clamp(menu_music_volume, 0, 1)
+		if rl.IsMusicValid(assets.menu_music) do rl.SetMusicVolume(assets.menu_music, menu_music_volume)
+	}
+	toggle := rl.Rectangle{440, 485, 200, 54}
 	if rl.IsMouseButtonPressed(.LEFT) && rl.CheckCollisionPointRec(mouse, toggle) {
 		rl.ToggleFullscreen()
 		menu_fullscreen = rl.IsWindowFullscreen()
@@ -684,8 +690,16 @@ draw_settings :: proc() {
 	thumb_x := i32(slider.x + slider.width * menu_volume)
 	rl.DrawCircle(thumb_x, i32(slider.y + slider.height / 2), 14, rl.WHITE)
 	rl.DrawText(fmt.ctprintf("%d%%", int(menu_volume * 100)), 860, 296, 24, rl.LIGHTGRAY)
-	rl.DrawText("FULLSCREEN", 440, 365, 24, rl.WHITE)
-	toggle := rl.Rectangle{440, 400, 200, 54}
+	rl.DrawText("MUSIC VOLUME", 440, 340, 24, rl.WHITE)
+	music_slider := rl.Rectangle{440, 390, 400, 24}
+	rl.DrawRectangleRounded(music_slider, 0.5, 8, rl.DARKGRAY)
+	music_fill := rl.Rectangle{music_slider.x, music_slider.y, music_slider.width * menu_music_volume, music_slider.height}
+	rl.DrawRectangleRounded(music_fill, 0.5, 8, rl.GOLD)
+	music_thumb_x := i32(music_slider.x + music_slider.width * menu_music_volume)
+	rl.DrawCircle(music_thumb_x, i32(music_slider.y + music_slider.height / 2), 14, rl.WHITE)
+	rl.DrawText(fmt.ctprintf("%d%%", int(menu_music_volume * 100)), 860, 386, 24, rl.LIGHTGRAY)
+	rl.DrawText("FULLSCREEN", 440, 445, 24, rl.WHITE)
+	toggle := rl.Rectangle{440, 485, 200, 54}
 	toggle_color := rl.Color{80, 80, 80, 255}
 	if menu_fullscreen do toggle_color = rl.LIME
 	rl.DrawRectangleRounded(toggle, 0.5, 8, toggle_color)
@@ -695,7 +709,7 @@ draw_settings :: proc() {
 		status = "ON"
 		status_x = 470
 	}
-	rl.DrawText(status, status_x, 416, 24, rl.WHITE)
+	rl.DrawText(status, status_x, 501, 24, rl.WHITE)
 	if menu_button("BACK", 590) do menu_state = .Main
 }
 

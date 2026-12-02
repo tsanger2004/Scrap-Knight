@@ -106,6 +106,7 @@ Enemy :: struct {
 	charge_direction: Vec2,
 	strafe_direction: Vec2,
 	strafe_cooldown_timer: f32,
+	gunner_dash_sound_played: bool,
 	health: int,
 	burning: bool,
 	burning_tick_timer: f32,
@@ -120,6 +121,7 @@ Bullet :: struct {
 	pos, velocity: Vec2,
 	damage: int,
 	flame: bool,
+	hit_sound_played: bool,
 	alive: bool,
 }
 
@@ -127,6 +129,7 @@ Bullet :: struct {
 Enemy_Bullet :: struct {
 	pos, velocity: Vec2,
 	damage: int,
+	hit_sound_played: bool,
 	alive: bool,
 }
 
@@ -251,6 +254,7 @@ Tuning :: struct {
 	gunner_strafe_duration: f32,
 	gunner_strafe_speed_multiplier: f32,
 	gunner_strafe_cooldown: f32,
+	gunner_dash_sound_lead_time: f32,
 	bullet_threat_range: f32,
 	bullet_threat_dot: f32,
 	contact_attack_range: f32,
@@ -301,4 +305,9 @@ Assets :: struct {
 	scrapper_texture: rl.Texture2D,
 	gunner_texture: rl.Texture2D,
 	pickup_sound: rl.Sound,
+	metal_hit_sound: rl.Sound,
+	gunshot_sound: rl.Sound,
+	gunner_dash_sound: rl.Sound,
+	charger_dash_sound: rl.Sound,
+	menu_music: rl.Music,
 }

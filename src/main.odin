@@ -14,6 +14,7 @@ level: Level_Data
 menu_target: rl.RenderTexture2D
 menu_state: Menu_State
 menu_volume: f32 = 0.75
+menu_music_volume: f32 = 0.75
 menu_fullscreen: bool
 exit_requested: bool
 menu_preview: [4]Menu_Preview
@@ -31,6 +32,7 @@ leaderboard: Leaderboard
 leaderboard_path: cstring = "data/leaderboard.txt"
 HIT_FLASH_DURATION :: 0.16
 HIT_SHAKE_DURATION :: 0.20
+HIT_SOUND_LEAD_TIME :: 0.1
 
 // Basic vector helpers keep gameplay calculations independent of Raylib utility calls.
 vec_add :: proc(a, b: Vec2) -> Vec2 { return Vec2{a.x + b.x, a.y + b.y} }
@@ -46,6 +48,27 @@ vec_normalize :: proc(a: Vec2) -> Vec2 {
 distance :: proc(a, b: Vec2) -> f32 { return vec_length(vec_sub(a, b)) }
 // Returns a uniformly distributed floating-point value in the inclusive range.
 random_range :: proc(low, high: f32) -> f32 { return low + rand.float32() * (high - low) }
+play_sound_with_random_pitch :: proc(sound: rl.Sound, min_pitch, max_pitch: f32) {
+	if !rl.IsSoundValid(sound) do return
+	rl.SetSoundPitch(sound, random_range(min_pitch, max_pitch))
+	rl.PlaySound(sound)
+}
+// Predicts whether a projectile will enter the target radius within the sound lead window.
+projectile_hits_target_soon :: proc(projectile_pos, velocity, target_pos: Vec2, hit_range, lead_time: f32) -> bool {
+	speed := vec_length(velocity)
+	if speed < 0.001 do return false
+	to_target := vec_sub(target_pos, projectile_pos)
+	distance_to_target := vec_length(to_target)
+	if distance_to_target <= hit_range do return true
+	direction := vec_scale(velocity, 1.0 / speed)
+	along_path := vec_dot(to_target, direction)
+	if along_path <= 0 do return false
+	perpendicular := vec_sub(to_target, vec_scale(direction, along_path))
+	perpendicular_distance := vec_length(perpendicular)
+	if perpendicular_distance > hit_range do return false
+	impact_distance := along_path - math.sqrt(hit_range * hit_range - perpendicular_distance * perpendicular_distance)
+	return impact_distance <= speed * lead_time
+}
 rarity_from_roll :: proc() -> Part_Rarity {
 	roll := rand.float32()
 	if roll < tuning.rarity_epic_chance do return .Epic
@@ -316,6 +339,7 @@ fire_enemy_bullet :: proc(enemy: ^Enemy) {
 			damage = tuning.gunner_damage,
 			alive = true,
 		}
+		play_sound_with_random_pitch(assets.gunshot_sound, 0.94, 1.06)
 		return
 	}
 }
@@ -380,6 +404,7 @@ fire :: proc() {
 		fired = fire_one(direction)
 	}
 	if fired {
+		play_sound_with_random_pitch(assets.gunshot_sound, 0.94, 1.06)
 		if game.fuel_shots_remaining > 0 do game.fuel_shots_remaining -= 1
 		if game.cog_shots_remaining > 0 do game.cog_shots_remaining -= 1
 	}
@@ -444,6 +469,17 @@ update_bullets :: proc(dt: f32) {
 	for i in 0..<MAX_BULLETS {
 		bullet := &game.bullets[i]
 		if !bullet.alive do continue
+		if !bullet.hit_sound_played {
+			for enemy in game.enemies {
+				if !enemy.alive do continue
+				hit_range := player_bullet_hit_range_for_enemy(enemy.kind)
+				if projectile_hits_target_soon(bullet.pos, bullet.velocity, enemy.pos, hit_range, HIT_SOUND_LEAD_TIME) {
+					play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
+					bullet.hit_sound_played = true
+					break
+				}
+			}
+		}
 		bullet.pos = vec_add(bullet.pos, vec_scale(bullet.velocity, dt))
 		if bullet.pos.x < 0 || bullet.pos.x > ARENA_W || bullet.pos.y < 0 || bullet.pos.y > ARENA_H {
 			bullet.alive = false
@@ -451,13 +487,14 @@ update_bullets :: proc(dt: f32) {
 		}
 		for j in 0..<MAX_ENEMIES {
 			enemy := &game.enemies[j]
-			hit_range := tuning.player_bullet_hit_range
-			if enemy.kind == .Charger do hit_range = tuning.charger_player_bullet_hit_range
-			if enemy.kind == .Scrapper do hit_range = tuning.scrapper_player_bullet_hit_range
-			if enemy.kind == .Gunner do hit_range = tuning.gunner_player_bullet_hit_range
+			hit_range := player_bullet_hit_range_for_enemy(enemy.kind)
 			if !enemy.alive || distance(bullet.pos, enemy.pos) > hit_range do continue
 			enemy.health -= bullet.damage
 			enemy.damage_flash_timer = 0.5
+			if !bullet.hit_sound_played {
+				play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
+				bullet.hit_sound_played = true
+			}
 			if bullet.flame && !enemy.burning {
 				enemy.burning = true
 				enemy.burning_tick_timer = tuning.fuel_flame_burn_interval
@@ -471,17 +508,34 @@ update_bullets :: proc(dt: f32) {
 	}
 }
 
+player_bullet_hit_range_for_enemy :: proc(kind: Enemy_Kind) -> f32 {
+	hit_range := tuning.player_bullet_hit_range
+	if kind == .Charger do hit_range = tuning.charger_player_bullet_hit_range
+	if kind == .Scrapper do hit_range = tuning.scrapper_player_bullet_hit_range
+	if kind == .Gunner do hit_range = tuning.gunner_player_bullet_hit_range
+	return hit_range
+}
+
 // Moves hostile projectiles and applies damage when one reaches the player.
 update_enemy_bullets :: proc(dt: f32) {
 	for i in 0..<MAX_ENEMY_BULLETS {
 		bullet := &game.enemy_bullets[i]
 		if !bullet.alive do continue
+		if !bullet.hit_sound_played && game.player.invulnerable <= 0 &&
+			projectile_hits_target_soon(bullet.pos, bullet.velocity, game.player.pos, tuning.enemy_bullet_hit_range, HIT_SOUND_LEAD_TIME) {
+			play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
+			bullet.hit_sound_played = true
+		}
 		bullet.pos = vec_add(bullet.pos, vec_scale(bullet.velocity, dt))
 		if bullet.pos.x < 0 || bullet.pos.x > ARENA_W || bullet.pos.y < 0 || bullet.pos.y > ARENA_H {
 			bullet.alive = false
 			continue
 		}
 		if distance(bullet.pos, game.player.pos) < tuning.enemy_bullet_hit_range && game.player.invulnerable <= 0 {
+			if !bullet.hit_sound_played {
+				play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
+				bullet.hit_sound_played = true
+			}
 			apply_player_damage(f32(bullet.damage))
 			game.player.invulnerable = tuning.damage_invulnerability_duration
 			bullet.alive = false
@@ -509,6 +563,29 @@ update_player_shield :: proc(dt: f32) {
 	if game.player.shield_recharge_timer <= 0 do game.player.shield_ready = true
 }
 
+player_bullet_approaches_enemy :: proc(enemy: ^Enemy, bullet: Bullet, threat_range: f32) -> bool {
+	if !bullet.alive do return false
+	to_enemy := vec_sub(enemy.pos, bullet.pos)
+	return distance(bullet.pos, enemy.pos) < threat_range &&
+		vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) > tuning.bullet_threat_dot
+}
+
+// Returns true when an approaching bullet will enter dodge range within the sound lead time.
+gunner_dash_sound_is_due :: proc(enemy: ^Enemy) -> bool {
+	for bullet in game.bullets {
+		if !bullet.alive do continue
+		to_enemy := vec_sub(enemy.pos, bullet.pos)
+		bullet_distance := distance(bullet.pos, enemy.pos)
+		approach_dot := vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy))
+		if approach_dot <= tuning.bullet_threat_dot do continue
+		if bullet_distance <= tuning.bullet_threat_range do return true
+		closing_speed := vec_length(bullet.velocity) * approach_dot
+		time_to_dodge_range := (bullet_distance - tuning.bullet_threat_range) / closing_speed
+		if time_to_dodge_range <= tuning.gunner_dash_sound_lead_time do return true
+	}
+	return false
+}
+
 // Starts one committed Gunner dodge away from the nearest approaching bullet.
 // CP4
 begin_gunner_strafe :: proc(enemy: ^Enemy, index: int) -> bool {
@@ -516,13 +593,8 @@ begin_gunner_strafe :: proc(enemy: ^Enemy, index: int) -> bool {
 	closest_distance := tuning.bullet_threat_range
 	found_threat := false
 	for bullet in game.bullets {
-		if !bullet.alive do continue
-		to_enemy := vec_sub(enemy.pos, bullet.pos)
+		if !player_bullet_approaches_enemy(enemy, bullet, tuning.bullet_threat_range) do continue
 		bullet_distance := distance(bullet.pos, enemy.pos)
-		if bullet_distance >= tuning.bullet_threat_range ||
-			vec_dot(vec_normalize(bullet.velocity), vec_normalize(to_enemy)) <= tuning.bullet_threat_dot {
-			continue
-		}
 		if !found_threat || bullet_distance < closest_distance {
 			closest_bullet = bullet
 			closest_distance = bullet_distance
@@ -541,6 +613,10 @@ begin_gunner_strafe :: proc(enemy: ^Enemy, index: int) -> bool {
 	enemy.state = .Strafe
 	enemy.state_timer = tuning.gunner_strafe_duration
 	enemy.strafe_cooldown_timer = tuning.gunner_strafe_cooldown
+	if !enemy.gunner_dash_sound_played {
+		play_sound_with_random_pitch(assets.gunner_dash_sound, 0.9, 1.1)
+	}
+	enemy.gunner_dash_sound_played = true
 	return true
 }
 
@@ -624,6 +700,7 @@ update_enemies :: proc(dt: f32) {
 			(tutorial_step == .Approach_Enemy || tutorial_step == .Shoot_Enemy) {
 			if distance(enemy.pos, game.player.pos) < tuning.contact_attack_range &&
 				game.player.invulnerable <= 0 {
+				play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
 				apply_player_damage(f32(tuning.scrapper_damage))
 				game.player.invulnerable = tuning.damage_invulnerability_duration
 				tutorial_enemy_dormant = false
@@ -663,6 +740,7 @@ update_enemies :: proc(dt: f32) {
 			if enemy.state_timer <= 0 {
 				enemy.state = .Charge_Telegraph
 				enemy.state_timer = tuning.charger_telegraph_duration
+				play_sound_with_random_pitch(assets.charger_dash_sound, 0.94, 1.06)
 			}
 		case .Charge_Telegraph:
 			if enemy.kind != .Charger {
@@ -686,6 +764,7 @@ update_enemies :: proc(dt: f32) {
 			enemy.pos.y = clamp(enemy.pos.y, margin, f32(ARENA_H) - margin)
 			if distance(enemy.pos, game.player.pos) < tuning.contact_attack_range {
 				if game.player.invulnerable <= 0 {
+					play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
 					apply_player_damage(f32(tuning.charger_damage))
 					game.player.invulnerable = tuning.damage_invulnerability_duration
 				}
@@ -731,6 +810,7 @@ update_enemies :: proc(dt: f32) {
 			if game.player.invulnerable <= 0 {
 				damage := tuning.scrapper_damage
 				if enemy.kind == .Charger do damage = tuning.charger_damage
+				play_sound_with_random_pitch(assets.metal_hit_sound, 0.9, 1.1)
 				apply_player_damage(f32(damage))
 				game.player.invulnerable = tuning.damage_invulnerability_duration
 			}
@@ -740,9 +820,15 @@ update_enemies :: proc(dt: f32) {
 		case .Recover:
 			if enemy.kind == .Gunner {
 				player_distance := distance(enemy.pos, game.player.pos)
-				if player_distance >= tuning.gunner_contact_range &&
-					enemy.strafe_cooldown_timer <= 0 &&
-					begin_gunner_strafe(enemy, i) {
+				sound_is_due := gunner_dash_sound_is_due(enemy)
+				if !sound_is_due do enemy.gunner_dash_sound_played = false
+				can_dodge := player_distance >= tuning.gunner_contact_range &&
+					enemy.strafe_cooldown_timer <= 0
+				if can_dodge && sound_is_due && !enemy.gunner_dash_sound_played {
+					play_sound_with_random_pitch(assets.gunner_dash_sound, 0.9, 1.1)
+					enemy.gunner_dash_sound_played = true
+				}
+				if can_dodge && begin_gunner_strafe(enemy, i) {
 					continue
 				}
 			}
@@ -819,7 +905,7 @@ collect_parts :: proc() {
 		part := &game.parts[i]
 		if !part.alive || distance(part.pos, game.player.pos) > tuning.part_pickup_range do continue
 		part.alive = false
-		if rl.IsSoundValid(assets.pickup_sound) do rl.PlaySound(assets.pickup_sound)
+		play_sound_with_random_pitch(assets.pickup_sound, 0.92, 1.08)
 		switch part.kind {
 		case .Fuel:
 			game.fuel_rarity = part.rarity
@@ -948,8 +1034,14 @@ main :: proc() {
 	menu_state = .Main
 	menu_fullscreen = rl.IsWindowFullscreen()
 	rl.SetMasterVolume(menu_volume)
+	if rl.IsMusicValid(assets.menu_music) {
+		rl.SetMusicVolume(assets.menu_music, menu_music_volume)
+		assets.menu_music.looping = true
+		rl.PlayMusicStream(assets.menu_music)
+	}
 	for !rl.WindowShouldClose() {
 		if exit_requested do break
+		if rl.IsMusicValid(assets.menu_music) do rl.UpdateMusicStream(assets.menu_music)
 		switch menu_state {
 		case .Playing:
 			update_game(rl.GetFrameTime())
