@@ -62,6 +62,7 @@ The Odin source files are in `src/` and are part of the same `main` package:
 * **Left mouse button** - Fire the assembled weapon.
 * **Escape** - Pause/resume during gameplay.
 * **R** - Rebuild after the player is defeated.
+* **Escape** - Return to the main menu from the death screen.
 
 ## Combat feedback
 

@@ -5,6 +5,12 @@ import rl "vendor:raylib"
 import "core:fmt"
 import "core:math"
 
+// Draws text horizontally centered within the game arena.
+draw_centered_text :: proc(text: cstring, y: i32, font_size: i32, color: rl.Color) {
+	x := (ARENA_W - rl.MeasureText(text, font_size)) / 2
+	rl.DrawText(text, x, y, font_size, color)
+}
+
 // Centers the 16:9 logical canvas in the current render area without stretching it.
 get_display_rect :: proc() -> rl.Rectangle {
 	render_width := f32(rl.GetRenderWidth())
@@ -373,8 +379,9 @@ draw_game :: proc() {
 	if game.message_timer > 0 do rl.DrawText(game.message, 25, ARENA_H - 34, 16, rl.GOLD)
 	if game.state == .Game_Over {
 		rl.DrawRectangle(0, 0, ARENA_W, ARENA_H, rl.Color{0, 0, 0, 170})
-		rl.DrawText("THE SCRAPYARD CLAIMED YOU", 220, 285, 30, rl.RED)
-		rl.DrawText(fmt.ctprintf("Wave %d  |  Kills %d  |  Score %d", game.wave, game.kills, game.score), 300, 330, 18, rl.WHITE)
-		rl.DrawText("PRESS R TO REBUILD", 355, 375, 20, rl.GOLD)
+		draw_centered_text("THE SCRAPYARD CLAIMED YOU", 285, 30, rl.RED)
+		draw_centered_text(fmt.ctprintf("Wave %d  |  Kills %d  |  Score %d", game.wave, game.kills, game.score), 330, 18, rl.WHITE)
+		draw_centered_text("PRESS R TO REBUILD", 375, 20, rl.GOLD)
+		draw_centered_text("PRESS ESC TO RETURN TO MENU", 405, 20, rl.WHITE)
 	}
 }

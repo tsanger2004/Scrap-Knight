@@ -299,6 +299,7 @@ update_game :: proc(dt: f32) {
 	switch game.state {
 	case .Game_Over:
 		if rl.IsKeyPressed(.R) do reset_game()
+		if rl.IsKeyPressed(.ESCAPE) do menu_state = .Main
 		return
 	case .Playing:
 		// All simulation changes happen in this update path.
