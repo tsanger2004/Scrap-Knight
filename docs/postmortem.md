@@ -116,3 +116,10 @@ too high.
 I have no known reproducible bugs to report. That does not guarantee the game
 is bug-free; it should still be tested on another machine and through a full
 run before release.
+
+## AI Disclosure
+
+- GitHub Copilot, accessed through Copilot SDK in VS Code, assisted with project
+  structure, Odin/Raylib setup, CP2 architecture, helped implement tutorial, created a temporary system to take screenshots (removed), helped refactor code out of 1 giant main file into many files, created the seperation system enemies use to not cluster together as well as the associated overlap issue.
+- The author reviewed, understood, and made the final decisions for all submitted
+  code and design changes.
