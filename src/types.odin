@@ -2,12 +2,14 @@ package main
 
 import rl "vendor:raylib"
 
+// Shared constants and data structures used by loading, simulation, and rendering.
 // Window and arena dimensions are shared by gameplay bounds and rendering.
 SCREEN_W :: 1280
 SCREEN_H :: 720
 ARENA_W :: 960
 ARENA_H :: 720
 SIDEBAR_X :: ARENA_W
+// Destination sizes used by draw_player_sprite and draw_enemy_sprite; half-sizes also set arena margins.
 PLAYER_RENDER_SIZE :: 64
 PLAYER_RENDER_HALF_SIZE :: PLAYER_RENDER_SIZE / 2
 CHARGER_RENDER_SIZE :: 64
@@ -29,16 +31,16 @@ Vec2 :: rl.Vector2
 
 // Enemy_Kind selects the enemy's combat tuning.
 Enemy_Kind :: enum { Scrapper, Charger, Gunner }
-// CP4
 // Enemy_State is the per-enemy state-machine state.
 Enemy_State :: enum { Chase, Attack, Recover, Strafe, Charge_Flash, Charge_Telegraph, Charge_Dash }
 // Part_Kind identifies the independently replaceable drop system.
 Part_Kind :: enum { Fuel, Cog, Scrap }
+// Rarity scales a drop's effectiveness and presentation.
 Part_Rarity :: enum { Common, Rare, Epic }
+// Each part system selects one of its available effects.
 Fuel_Effect :: enum { None, Flame, Turbo }
 Cog_Effect :: enum { None, Heavy, Spread }
 Scrap_Effect :: enum { None, Glass, Tank }
-// CP4
 // Game_State controls whether simulation is active or awaiting a restart.
 Game_State :: enum { Playing, Game_Over }
 
@@ -72,12 +74,14 @@ Menu_Preview :: struct {
 	alive: bool,
 }
 
+// One saved run's score and the wave/kills reached when it ended.
 Leaderboard_Entry :: struct {
 	score: int,
 	wave: int,
 	kills: int,
 }
 
+// Fixed-capacity, highest-score-first local leaderboard.
 Leaderboard :: struct {
 	entries: [MAX_LEADERBOARD_ENTRIES]Leaderboard_Entry,
 	count: int,
@@ -99,24 +103,23 @@ Player :: struct {
 Enemy :: struct {
 	pos: Vec2,
 	kind: Enemy_Kind,
-	// CP4
 	state: Enemy_State,
-	// CP4
+	// Shared phase timer; ability directions stay locked until their action completes.
 	state_timer: f32,
 	charge_direction: Vec2,
 	strafe_direction: Vec2,
 	strafe_cooldown_timer: f32,
+	// Prevents the same predicted dodge sound from playing twice.
 	gunner_dash_sound_played: bool,
 	health: int,
 	burning: bool,
 	burning_tick_timer: f32,
 	damage_flash_timer: f32,
-	// CP4
 	speed: f32,
 	alive: bool,
 }
 
-// Bullet moves in a straight line until it leaves the arena or hits an enemy.
+// Player projectile; its sound latch prevents duplicate pre-impact cues.
 Bullet :: struct {
 	pos, velocity: Vec2,
 	damage: int,
@@ -125,7 +128,7 @@ Bullet :: struct {
 	alive: bool,
 }
 
-// Enemy_Bullet is a hostile projectile fired by a Gunner.
+// Hostile Gunner projectile; its sound latch prevents duplicate pre-impact cues.
 Enemy_Bullet :: struct {
 	pos, velocity: Vec2,
 	damage: int,
@@ -144,12 +147,15 @@ Part :: struct {
 // Game is the complete mutable state for one run.
 Game :: struct {
 	player: Player,
+	// Hit confirmation overlays.
 	hit_flash_timer: f32,
 	shake_timer: f32,
+	// Fixed-capacity object pools reused during the run.
 	enemies: [MAX_ENEMIES]Enemy,
 	bullets: [MAX_BULLETS]Bullet,
 	enemy_bullets: [MAX_ENEMY_BULLETS]Enemy_Bullet,
 	parts: [MAX_PARTS]Part,
+	// Current part effects, rarity, and remaining limited-use shots.
 	fuel_effect: Fuel_Effect,
 	cog_effect: Cog_Effect,
 	scrap_effect: Scrap_Effect,
@@ -162,6 +168,7 @@ Game :: struct {
 	scrap_rarity: Part_Rarity,
 	grip_level: int,
 	plating_level: int,
+	// Run progression, score, and the temporary HUD message.
 	spawn_timer: f32,
 	elapsed: f32,
 	score: int,
@@ -214,12 +221,14 @@ Level_Data :: struct {
 
 // Tuning contains gameplay values loaded from data/game.cfg.
 Tuning :: struct {
+	// Player movement and baseline firing cadence.
 	player_speed: f32,
 	player_health: f32,
 	bullet_speed: f32,
 	fire_interval: f32,
 	grip_fire_interval_reduction: f32,
 
+	// Wave pacing and enemy base scaling.
 	spawn_interval: f32,
 	spawn_interval_floor: f32,
 	wave_duration: f32,
@@ -228,6 +237,8 @@ Tuning :: struct {
 	enemy_speed_wave_bonus: f32,
 	enemy_base_health: int,
 	enemy_health_wave_bonus: int,
+
+	// Enemy spawn odds and type-specific movement/combat tuning.
 	gunner_health_bonus: int,
 	charger_health_bonus: int,
 	charger_chance: f32,
@@ -255,6 +266,8 @@ Tuning :: struct {
 	gunner_strafe_speed_multiplier: f32,
 	gunner_strafe_cooldown: f32,
 	gunner_dash_sound_lead_time: f32,
+
+	// Collision windows and drop/rarity probabilities.
 	bullet_threat_range: f32,
 	bullet_threat_dot: f32,
 	contact_attack_range: f32,
@@ -268,6 +281,8 @@ Tuning :: struct {
 	part_drop_chance: f32,
 	rarity_rare_chance: f32,
 	rarity_epic_chance: f32,
+
+	// Fuel system effects and shot capacities.
 	fuel_flame_damage: int,
 	fuel_flame_speed: f32,
 	fuel_flame_burn_damage: int,
@@ -275,11 +290,15 @@ Tuning :: struct {
 	fuel_turbo_fire_multiplier: f32,
 	fuel_flame_shots: int,
 	fuel_turbo_shots: int,
+
+	// Cog system effects and shot capacities.
 	cog_heavy_damage: int,
 	cog_spread_count: int,
 	cog_spread_angle: f32,
 	cog_heavy_shots: int,
 	cog_spread_shots: int,
+
+	// Scrap tradeoffs, shield timing, and pickup bonuses.
 	scrap_glass_health: f32,
 	scrap_glass_speed: f32,
 	scrap_tank_health: f32,
@@ -293,7 +312,7 @@ Tuning :: struct {
 	message_duration: f32,
 }
 
-// Assets owns the textures and sound shared by the game loop.
+// Assets owns the textures, sounds, and music shared by the game loop.
 Assets :: struct {
 	player_texture: rl.Texture2D,
 	weapon_texture: rl.Texture2D,

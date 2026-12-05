@@ -12,7 +12,7 @@
 - Odin programming language: https://odin-lang.org/
 - Raylib, used through Odin's built-in `vendor:raylib` package:
   https://github.com/raysan5/raylib
-- Pixelorama, used to create the arena tileset:
+- Pixelorama, used to create the arena tileset and all sprites:
   https://orama-interactive.itch.io/pixelorama
 - LDtk, used to author the arena layout and entity placement:
   https://ldtk.io/
@@ -44,5 +44,6 @@
     [serøutōnin//deprivəd on Freesound](https://freesound.org/people/serøutōnin--deprivəd/sounds/883069/);
     the creator says credit is appreciated but not required.
 - Music: `assets/Nolan's Game-Menu Music.mp3` was created by a friend of the
-  author for this project (Owen Maughan).
+  author for this project, Owen Maughan.
+  [Video game music](https://owenmaughanmusic.com/video-game).
 - Fonts: no custom font; the default Raylib font is used.

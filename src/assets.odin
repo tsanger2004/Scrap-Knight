@@ -1,11 +1,13 @@
 package main
 
+// File loading and ownership for the LDtk level, gameplay tuning, and Raylib assets.
 import rl "vendor:raylib"
 import "core:fmt"
 import "core:encoding/json"
 import "core:strconv"
 import "core:strings"
 
+// Runtime files are loaded relative to the project root.
 config_path: cstring = "data/game.cfg"
 level_path: cstring = "data/main_arena.ldtk"
 tileset_path: cstring = "assets/Floor Tileset.png"
@@ -36,10 +38,12 @@ load_level :: proc() -> Level_Data {
 		fmt.println("ERROR: Could not parse data/main_arena.ldtk; using an empty arena.")
 		return level_data
 	}
+	// Only the first level's tile layer and player-spawn entity are needed at runtime.
 	for layer in level_file.levels[0].layer_instances {
 		if layer.identifier == "Tiles" {
 			for tile in layer.grid_tiles {
 				if level_data.tile_count >= MAX_LEVEL_TILES do break
+				// LDtk coordinates and the 16-pixel source cells map directly to arena space.
 				level_data.tiles[level_data.tile_count] = Arena_Tile{
 					position = Vec2{f32(tile.px[0]), f32(tile.px[1])},
 					source = rl.Rectangle{f32(tile.src[0]), f32(tile.src[1]), 16, 16},
@@ -139,6 +143,7 @@ load_tuning :: proc() -> Tuning {
 		part_pickup_range = 30,
 		message_duration = 2.5,
 	}
+	// A missing or unreadable file leaves the complete set of defaults in place.
 	raw := rl.LoadFileText(config_path)
 	if raw == nil {
 		fmt.println("ERROR: Could not load data/game.cfg; using safe defaults.")
@@ -153,11 +158,13 @@ load_tuning :: proc() -> Tuning {
 	for line in lines {
 		clean_line := strings.trim_space(line)
 		if clean_line == "" || clean_line[0] == '#' do continue
+		// Reads key=value entries; only keys handled by the switch below are applied.
 		parts, split_err := strings.split_n(clean_line, "=", 2)
 		if split_err != nil || len(parts) != 2 do continue
 		key := strings.trim_space(parts[0])
 		value := strconv.atof(strings.trim_space(parts[1]))
 		switch key {
+		// Player movement, weapons, and wave pacing.
 		case "player_speed": tuning.player_speed = f32(value)
 		case "player_health": tuning.player_health = f32(value)
 		case "bullet_speed": tuning.bullet_speed = f32(value)
@@ -180,6 +187,7 @@ load_tuning :: proc() -> Tuning {
 		case "gunner_chance": tuning.gunner_chance = f32(value)
 		case "gunner_chance_wave_bonus": tuning.gunner_chance_wave_bonus = f32(value)
 		case "gunner_chance_max": tuning.gunner_chance_max = f32(value)
+		// Enemy movement, attacks, telegraphs, and projectile behavior.
 		case "charger_speed_multiplier": tuning.charger_speed_multiplier = f32(value)
 		case "charger_charge_range": tuning.charger_charge_range = f32(value)
 		case "charger_flash_duration": tuning.charger_flash_duration = f32(value)
@@ -209,6 +217,7 @@ load_tuning :: proc() -> Tuning {
 		case "charger_player_bullet_hit_range": tuning.charger_player_bullet_hit_range = f32(value)
 		case "scrapper_player_bullet_hit_range": tuning.scrapper_player_bullet_hit_range = f32(value)
 		case "gunner_player_bullet_hit_range": tuning.gunner_player_bullet_hit_range = f32(value)
+		// Drop probabilities and effect-specific balance.
 		case "part_drop_chance": tuning.part_drop_chance = f32(value)
 		case "rarity_rare_chance": tuning.rarity_rare_chance = f32(value)
 		case "rarity_epic_chance": tuning.rarity_epic_chance = f32(value)
@@ -243,6 +252,7 @@ load_tuning :: proc() -> Tuning {
 // Loads the player sprite and other game assets, generating a fallback player texture if needed.
 load_assets :: proc() -> Assets {
 	rl.InitAudioDevice()
+	// Keep the game playable if the player art is unavailable.
 	player_texture := rl.LoadTexture(player_path)
 	if !rl.IsTextureValid(player_texture) {
 		fmt.println("ERROR: Could not load assets/Player.png; using a generated placeholder.")
@@ -306,6 +316,7 @@ load_assets :: proc() -> Assets {
 	} else {
 		fmt.println("ERROR: Could not load assets/charger.wav; Charger dashes will be silent.")
 	}
+	// Music is streamed so it can loop without loading the entire track as a sound effect.
 	menu_music := rl.LoadMusicStream(menu_music_path)
 	if !rl.IsMusicValid(menu_music) {
 		fmt.println("ERROR: Could not load Nolan's Game-Menu Music.mp3; background music will be silent.")

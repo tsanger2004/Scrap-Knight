@@ -41,6 +41,20 @@ odin build src -out:scrap_knight.exe
 .\scrap_knight.exe
 ```
 
+## Source layout
+
+The Odin source files are in `src/` and are part of the same `main` package:
+
+* `main.odin` - player controls, core game flow, and the application loop.
+* `enemies.odin` - enemy spawning, combat behavior, movement, and hostile projectiles.
+* `parts.odin` - part drops, rarity, pickup collection, and player effect application.
+* `leaderboard.odin` - local score ranking, run recording, and file persistence.
+* `menu.odin` - menu state, screens, settings, and decorative menu characters.
+* `tutorial.odin` - tutorial state, lesson progression, and tutorial rendering.
+* `render.odin` - shared coordinate/cursor helpers and gameplay rendering.
+* `types.odin` - shared constants, enums, and data structures.
+* `assets.odin` - configuration, level, and asset loading and cleanup.
+
 ## Prototype controls
 
 * **WASD / Arrow keys** - Move the Scrap Knight.
