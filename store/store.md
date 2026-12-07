@@ -1,7 +1,5 @@
 # Scrap Knight
 
-> Draft listing. System requirements are estimates and should be tested on target hardware before publication. Trailer to be added later.
-
 ## Short description
 
 Build a weapon from battlefield salvage, then fight through escalating waves of scrap-built enemies in this top-down survival shooter.

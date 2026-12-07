@@ -15,7 +15,7 @@ enemy behaviors, and progression systems were added.
 
 ### Run and arena
 
-- One top-down scrapyard arena, loaded from the LDtk level.
+- One top-down desert arena, loaded from the LDtk level.
 - A main menu with Play, Tutorial, Settings, Leaderboard, and Exit options.
 - A survival run that starts at wave 1 and becomes more demanding over time.
 - Game Over when the player's health reaches zero, with a key press to start a
@@ -66,7 +66,6 @@ The following are not part of the current required game scope:
 
 - A final boss or boss encounter.
 - Additional arenas, levels, campaigns, or an ending beyond the survival run.
-- A player dash ability.
 - More enemy types, weapon-part systems, or part effects than those listed
   above.
 - Arena hazards, meta-progression, or persistent unlocks.
