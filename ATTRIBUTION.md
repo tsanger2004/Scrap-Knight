@@ -42,8 +42,10 @@
   - `assets/gunshotsfx.wav`, used for player and enemy gunfire, is “A Generic
     9mm Handgun being shot once” by
     [serøutōnin//deprivəd on Freesound](https://freesound.org/people/serøutōnin--deprivəd/sounds/883069/);
+    it is licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/);
     the creator says credit is appreciated but not required.
-- Music: `assets/Nolan's Game-Menu Music.mp3` was created by a friend of the
-  author for this project, Owen Maughan.
-  [Video game music](https://owenmaughanmusic.com/video-game).
+- Music: `assets/Nolan's Game-Menu Music.mp3` was created by a friend of 
+  me, Owen Maughan, for me to use in any games I make
+  ([Video game music](https://owenmaughanmusic.com/video-game)). No formal
+  license is specified.
 - Fonts: no custom font; the default Raylib font is used.

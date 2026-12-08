@@ -29,9 +29,10 @@ For players who enjoy the top-down combat and escalating arena pressure of **Nuc
 - **R** — Start another run after defeat
 - **Mouse and left click** — Navigate menus
 
-## System requirements (provisional)
+## System requirements (estimated)
 
-**Minimum — estimate; not yet benchmarked**
+The game has been run on multiple PCs. These minimum specifications are
+estimates and have not been formally benchmarked.
 
 - **OS:** Windows 10, 64-bit
 - **Processor:** Dual-core, 2.0 GHz
@@ -48,7 +49,14 @@ Features stylized combat between robots, including shooting, explosions or hit e
 
 GitHub Copilot, accessed through Copilot SDK in VS Code, assisted with project structure, Odin/Raylib setup, tutorial implementation, code refactoring, screenshot tooling, and enemy separation and overlap resolution. The author reviewed the work and made the final decisions.
 
-## Media
+## Trailer
 
-- Screenshots: `screenshot_1.png`–`screenshot_5.png` (1920×1080)
-- Trailer: To be added later
+[Watch the trailer](./ScrapKnightTrailer.mp4)
+
+## Screenshots
+
+![Gameplay screenshot 1](./screenshot_1.png)
+![Gameplay screenshot 2](./screenshot_2.png)
+![Gameplay screenshot 3](./screenshot_3.png)
+![Gameplay screenshot 4](./screenshot_4.png)
+![Gameplay screenshot 5](./screenshot_5.png)
